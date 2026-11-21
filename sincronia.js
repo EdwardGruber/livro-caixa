@@ -60,7 +60,8 @@
 
   /* Este aparelho tem dados próprios, a planilha também, e não há registro em comum: não são
      a mesma história. Juntar misturaria as finanças de quem começou em separado. */
-  function conflitoAoConectar(estado, registros) {
+  function conflitoAoConectar(estado, registros, url, ultimaUrl) {
+    if (url && url === ultimaUrl) return false;
     const lista = registros || [];
     const proprios = [];
     Object.keys(estado).forEach((colecao) => {
@@ -68,7 +69,12 @@
     });
     if (!proprios.length || !lista.some((r) => !r.dados.excluido)) return false;
     const naPlanilha = new Map(lista.map((r) => [r.colecao + '|' + r.id, r.atualizadoEm]));
-    return !proprios.some(([colecao, r]) => naPlanilha.get(colecao + '|' + r.id) === r.atualizadoEm);
+    return !proprios.some(([colecao, r]) => {
+      const chave = colecao + '|' + r.id;
+      // Lançamentos, fixos e metas têm IDs próprios, mesmo quando editados.
+      if (['lancamentos', 'recorrentes', 'metas'].includes(colecao)) return naPlanilha.has(chave);
+      return naPlanilha.get(chave) === r.atualizadoEm;
+    });
   }
 
   /* O backup vence: excluído ou alterado depois volta a ser como era, em todos os aparelhos.

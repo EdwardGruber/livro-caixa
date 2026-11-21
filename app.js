@@ -223,6 +223,7 @@
         banco.sinc.desde = r.seq;
       } while (mudancas.length && Object.keys(banco.pendentes).length);
       banco.sinc.ultima = Date.now();
+      banco.ultimaUrlSinc = banco.sinc.url;
       sinc.situacao = 'ok';
       sucesso = true;
       refazerVisao();
@@ -1901,22 +1902,45 @@
     } catch (e) {
       return falha(e.message === 'offline' ? 'Sem internet. Tente de novo quando estiver conectado.' : mensagemErroSinc(e));
     }
-    if (!Sincronia.conflitoAoConectar(banco.estado, planilha.registros)) return concluirConexao(url, chave);
+    recarregarSeMudou();
+    const ultimaUrl = banco.ultimaUrlSinc || (banco.sinc?.ultima ? banco.sinc.url : null);
+    if (!Sincronia.conflitoAoConectar(banco.estado, planilha.registros, url, ultimaUrl)) return concluirConexao(url, chave);
     pedirConfirmacao(
       'Esta planilha já tem outros dados',
-      'Este aparelho começou em separado, e juntar misturaria as finanças de vocês. Para usar a planilha, os dados deste aparelho saem daqui, com um backup baixado antes. Para mantê-los, cancele.',
-      'Usar a planilha',
+      'Esta planilha tem registros diferentes dos deste aparelho. Antes de trocar de base, guarde uma cópia dos dados locais.',
+      'Salvar backup',
       async () => {
         fecharFolha();
-        await baixarBackup().catch(() => { /* cópia recusada: a pessoa já confirmou */ });
-        banco = bancoNovo();
-        ui.area = 'meu';
-        ui.pedirSaldo = false;
-        ui.entrada = 'conectar';
-        refazerVisao();
-        salvar();
-        desenhar();
-        concluirConexao(url, chave);
+        recarregarSeMudou();
+        const estadoDoBackup = JSON.stringify(banco.estado);
+        try {
+          await baixarBackup();
+        } catch (e) {
+          avisar('O backup não foi salvo. Os dados continuam neste aparelho.');
+          return;
+        }
+        // O navegador pode iniciar o download sem informar se o arquivo foi salvo.
+        pedirConfirmacao(
+          'Você guardou o backup?',
+          'Confira se o arquivo foi salvo antes de substituir os dados deste aparelho pelos da planilha.',
+          'Backup salvo, usar planilha',
+          async () => {
+            fecharFolha();
+            recarregarSeMudou();
+            if (JSON.stringify(banco.estado) !== estadoDoBackup) {
+              avisar('Os dados locais mudaram. Conecte novamente para salvar um backup atualizado.');
+              return;
+            }
+            banco = bancoNovo();
+            ui.area = 'meu';
+            ui.pedirSaldo = false;
+            ui.entrada = 'conectar';
+            refazerVisao();
+            salvar();
+            desenhar();
+            await concluirConexao(url, chave);
+          }
+        );
       }
     );
   }
@@ -2221,6 +2245,7 @@
       if (ok) desenhar();
     },
     desconectar: () => pedirConfirmacao('Desconectar a planilha?', 'Os dados continuam neste aparelho e na planilha, mas deixam de sincronizar.', 'Desconectar', () => {
+      if (banco.sinc?.ultima) banco.ultimaUrlSinc = banco.sinc.url;
       banco.sinc = null;
       banco.pendentes = {};
       sinc.situacao = 'desligado';

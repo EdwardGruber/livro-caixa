@@ -185,6 +185,7 @@ test('conectar: aparelho que começou em separado é barrado, sem enviar nada', 
   ele.estado = Fin.estadoPadrao();
   ele.grava('perfis', 'p1', { nome: 'Ele' }, 100);
   ele.grava('contas', 'ct-banco', { ...ele.estado.contas['ct-banco'], saldoInicial: 500000 }, 100);
+  ele.grava('lancamentos', 'original', { valor: 1000 }, 100);
   await ele.sincroniza();
   const linhasAntes = s.linhas.length;
   const le = () => Sincronia.trocarComPlanilha({ url: 'x', chave: s.chave, desde: 0, mudancas: [], buscar: s.buscar });
@@ -201,6 +202,13 @@ test('conectar: aparelho que começou em separado é barrado, sem enviar nada', 
   // Mesmo aparelho reconectando, inclusive com algo novo ainda não enviado.
   ele.estado.lancamentos.novo = { id: 'novo', atualizadoEm: 300 };
   assert.equal(Sincronia.conflitoAoConectar(ele.estado, naPlanilha), false);
+  // Os mesmos lançamentos identificam a base mesmo com versões diferentes.
+  const editadosNaPlanilha = naPlanilha.map((r) => ({ ...r, atualizadoEm: r.atualizadoEm + 1 }));
+  assert.equal(Sincronia.conflitoAoConectar(ele.estado, editadosNaPlanilha), false);
+  // A URL da última sincronização também funciona quando não há IDs em comum.
+  const url = 'https://script.google.com/macros/s/planilha/exec';
+  assert.equal(Sincronia.conflitoAoConectar(ela, naPlanilha, url, url), false);
+  assert.equal(Sincronia.conflitoAoConectar(ela, naPlanilha, url, url.replace('planilha', 'outra')), true);
   // Planilha só com exclusões não tem o que proteger.
   assert.equal(Sincronia.conflitoAoConectar(ela, [{ colecao: 'lancamentos', id: 'z', atualizadoEm: 5, dados: { excluido: true } }]), false);
 });
