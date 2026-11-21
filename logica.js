@@ -353,7 +353,7 @@
         r.antes.push(l);
         return;
       }
-      if (l.metaId) r.guardado += l.valor;
+      if (l.metaId) r.guardado += movimentoDaMeta(l);
       else if (l.tipo === 'receita') r.entrou += l.valor;
       else r.saiu += l.valor;
     });
@@ -500,10 +500,11 @@
       let falta = meta.alvo - guardadoMeta(estado, meta);
       if (falta <= 0) return;
       metasMensal += meta.aporte;
-      let ym = aporteDoMes(estado, meta, mesAtual) ? somaMeses(mesAtual, 1) : mesAtual;
+      let ym = mesAtual;
+      const restanteMes = restanteAporteDoMes(estado, meta, mesAtual);
       while (falta > 0 && ym <= ultimoMes) {
-        const valor = Math.min(meta.aporte, falta);
-        soma(ym === mesAtual ? hoje : `${ym}-01`, -valor);
+        const valor = Math.min(ym === mesAtual ? restanteMes : meta.aporte, falta);
+        if (valor) soma(ym === mesAtual ? hoje : `${ym}-01`, -valor);
         falta -= valor;
         ym = somaMeses(ym, 1);
       }
@@ -565,8 +566,8 @@
         // Dinheiro que só mudou de conta: mexe no saldo, mas não é gasto nem entrada.
         r.transferido += i.tipo === 'despesa' ? i.valor : 0;
       } else if (i.metaId) {
-        // Dinheiro guardado sai do saldo, mas não é gasto.
-        r.guardado += i.valor;
+        // Aportes e retiradas ficam fora dos totais de receitas e despesas.
+        r.guardado += movimentoDaMeta(i);
       } else if (i.tipo === 'receita') {
         if (i.certeza === 'provavel') r.entradasProvaveis += i.valor;
         else r.entradasCertas += i.valor;
@@ -639,15 +640,38 @@
   }
 
   /* ---------- metas ---------- */
-  /* O que já foi guardado: o valor informado mais o que saiu da conta por esta meta. */
+  const movimentoDaMeta = (l) => l.tipo === 'receita' ? -l.valor : l.valor;
+
+  function aportesDaMeta(estado, meta) {
+    return vivos(estado, 'lancamentos').filter((l) => l.metaId === meta.id);
+  }
+
+  /* O que já foi guardado: o valor informado mais os aportes registrados. */
   function guardadoMeta(estado, meta) {
-    return vivos(estado, 'lancamentos')
-      .filter((l) => l.metaId === meta.id)
-      .reduce((s, l) => s + l.valor, meta.guardado || 0);
+    return aportesDaMeta(estado, meta).reduce((s, l) => s + movimentoDaMeta(l), meta.guardado || 0);
+  }
+
+  function valorAportesDoMes(estado, meta, ym) {
+    return aportesDaMeta(estado, meta).reduce((total, l) => total + (mesDe(l.data) === ym ? movimentoDaMeta(l) : 0), 0);
+  }
+
+  function historicoMeta(meta, movimentos) {
+    const porDia = new Map();
+    movimentos.forEach((l) => porDia.set(l.data, (porDia.get(l.data) || 0) + movimentoDaMeta(l)));
+    let saldo = meta.guardado || 0;
+    return [...porDia.keys()].sort().map((data) => {
+      saldo += porDia.get(data);
+      return { data, saldo };
+    });
   }
 
   function aporteDoMes(estado, meta, ym) {
-    return meta.ultimoAporte === ym || vivos(estado, 'lancamentos').some((l) => l.metaId === meta.id && mesDe(l.data) === ym);
+    return meta.ultimoAporte === ym || valorAportesDoMes(estado, meta, ym) > 0;
+  }
+
+  function restanteAporteDoMes(estado, meta, ym) {
+    if (meta.ultimoAporte === ym) return 0;
+    return Math.max(0, (meta.aporte || 0) - Math.max(0, valorAportesDoMes(estado, meta, ym)));
   }
 
   /* Conta um valor por mês, a partir deste se ainda não foi guardado: registrar o valor
@@ -658,8 +682,10 @@
     const feitoEsteMes = aporteDoMes(estado, meta, mes);
     if (falta === 0) return { falta, meses: 0, data: hoje, pronta: true, feitoEsteMes };
     if (!meta.aporte) return { falta, meses: null, data: null, pronta: false, feitoEsteMes };
-    const meses = Math.ceil(falta / meta.aporte);
-    return { falta, meses, data: somaMeses(mes, feitoEsteMes ? meses : meses - 1), pronta: false, feitoEsteMes };
+    const restanteMes = restanteAporteDoMes(estado, meta, mes);
+    const mesesDepoisDeste = Math.ceil(Math.max(0, falta - restanteMes) / meta.aporte);
+    const meses = mesesDepoisDeste + (restanteMes > 0 ? 1 : 0);
+    return { falta, meses, data: somaMeses(mes, mesesDepoisDeste), pronta: false, feitoEsteMes };
   }
 
   /* ---------- acerto do casal ---------- */
@@ -718,7 +744,7 @@
     itensDoMes, saldoHoje, saldoConta, gastoVariavel, mediaVariavel, fluxosSimulacao, projetar,
     historicoSaldo, resumoMes, proximos, criarParcelas, parcelamentos, previsaoMeta, alertas,
     ehCartao, sinal, contaPagadora, dataDoSaldo, jaNoSaldo, dataDoPagamento, dataDoSaldoAntigo,
-    realDaOcorrencia, fixosDoCartaoVencidos, guardadoMeta, aporteDoMes, composicaoSaldo, formatarDigitando,
+    realDaOcorrencia, fixosDoCartaoVencidos, guardadoMeta, aporteDoMes, aportesDaMeta, valorAportesDoMes, restanteAporteDoMes, historicoMeta, composicaoSaldo, formatarDigitando,
     ajusteAoBanco, pagosAdiantados, acertoConjunta, movimentaCaixa, soMudouDeConta,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

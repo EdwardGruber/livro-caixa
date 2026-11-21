@@ -70,7 +70,7 @@ Para instalar no celular:
 - **Cartão:** a compra aparece no mês em que foi feita, mas só sai do saldo no vencimento da fatura, pela conta escolhida no cartão. O app considera a fatura paga inteira nessa data. Compras no dia do fechamento ou depois vão para a fatura seguinte.
 - **Fixos:** aparecem todo mês como previstos até serem confirmados. Fixos no cartão são confirmados sozinhos quando a data chega. Ao cadastrar um fixo com início no passado, os meses anteriores entram como já pagos ou recebidos; nas entradas prováveis, não entram.
 - **Gastos variáveis estimados:** média dos últimos 3 meses completos, sem contar fixos, parcelas, gastos planejados e gastos marcados como fora do comum. O primeiro mês é proporcionalizado se os lançamentos começaram depois do dia 5, e ignorado se cobre menos de 15 dias. Dá para definir o valor à mão em **Planejar**.
-- **Metas:** ao guardar, o dinheiro pode sair de uma conta ou continuar no saldo. Se sair, o valor mensal entra na projeção até a meta ser alcançada, e o guardado não conta como gasto. Deixar um mês passar sem guardar adia a data prevista.
+- **Metas:** na tela inicial aparece uma meta em andamento da área atual. Em **Planejar > Metas > Ver meta**, você pode escolher o destaque, acompanhar o gráfico de evolução e tocar numa movimentação para editar ou excluir. Em **Guardar valor** ou **Retirar valor**, informe o valor, a data e se há movimento em uma conta. Aportes e retiradas ficam fora dos totais de receitas e despesas. Quando a meta tem uma conta definida, a projeção de saldo considera o que falta guardar neste mês e os aportes mensais seguintes.
 - **Entradas prováveis:** ficam fora da projeção conservadora e aparecem em uma linha separada no gráfico.
 
 ## Restaurar um backup

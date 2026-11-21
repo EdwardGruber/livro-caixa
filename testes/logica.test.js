@@ -419,6 +419,50 @@ test('meta: dinheiro que sai da conta pesa na projeção até chegar ao alvo, e 
   assert.equal(Fin.projetar(e, '2026-11-20', 12).metasMensal, 0);
 });
 
+test('meta: aportes parciais contam para o progresso e só os de uma conta reduzem o saldo', () => {
+  const e = Fin.estadoPadrao();
+  e.config.geral.variavelManual = 0;
+  e.contas['ct-banco'].saldoInicial = 100000;
+  const meta = { id: 'm', alvo: 20000, guardado: 1000, aporte: 10000, contaId: 'ct-banco', atualizadoEm: 2 };
+  e.metas.m = meta;
+  const hoje = '2026-11-20';
+  lanc(e, { metaId: 'm', valor: 3000, data: hoje });
+  const semCaixa = lanc(e, { metaId: 'm', valor: 2000, data: '2026-11-19', contaId: null, semCaixa: true });
+  assert.equal(Fin.valorAportesDoMes(e, meta, '2026-11'), 5000);
+  assert.equal(Fin.guardadoMeta(e, meta), 6000);
+  assert.equal(Fin.saldoHoje(e, hoje), 97000);
+  assert.equal(Fin.projetar(e, hoje, 1).finaisDeMes[0].saldo, 92000);
+  assert.equal(Fin.previsaoMeta(meta, hoje, e).data, '2026-12');
+
+  semCaixa.valor = 1000;
+  assert.equal(Fin.guardadoMeta(e, meta), 5000);
+  semCaixa.excluido = true;
+  assert.equal(Fin.aportesDaMeta(e, meta).length, 1);
+  assert.equal(Fin.guardadoMeta(e, meta), 4000);
+  assert.equal(Fin.saldoHoje(e, hoje), 97000);
+});
+
+test('meta: retiradas reduzem a evolução, devolvem à conta e ficam fora das receitas', () => {
+  const e = Fin.estadoPadrao();
+  const meta = { id: 'm', alvo: 20000, guardado: 1000, aporte: 7000 };
+  e.metas.m = meta;
+  const retirada = lanc(e, { metaId: 'm', tipo: 'receita', valor: 3000, data: '2026-11-20' });
+  lanc(e, { metaId: 'm', valor: 5000, data: '2026-11-19' });
+  lanc(e, { metaId: 'm', tipo: 'receita', valor: 1000, data: '2026-11-20', contaId: null, semCaixa: true });
+
+  assert.deepEqual(Fin.historicoMeta(meta, Fin.aportesDaMeta(e, meta)), [
+    { data: '2026-11-19', saldo: 6000 },
+    { data: '2026-11-20', saldo: 2000 },
+  ]);
+  assert.equal(Fin.guardadoMeta(e, meta), 2000);
+  assert.equal(Fin.restanteAporteDoMes(e, meta, '2026-11'), 6000);
+  assert.equal(Fin.saldoHoje(e, '2026-11-20'), -2000);
+  assert.equal(Fin.composicaoSaldo(e, '2026-11-20').saldo, -2000);
+  assert.equal(Fin.resumoMes(e, '2026-11').entradas, 0);
+  retirada.excluido = true;
+  assert.equal(Fin.guardadoMeta(e, meta), 5000);
+});
+
 test('composição do saldo fecha com o saldo de hoje e só conta o que já aconteceu', () => {
   const e = base();
   e.contas['ct-banco'].saldoData = '2026-11-02';
