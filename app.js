@@ -659,7 +659,7 @@
       </section>
       ${alertas.length ? `<div class="pilha">${alertas.map((a) => `<div class="alerta ${a.nivel === 'critico' ? 'critico' : ''}">${icone('alerta')}<div><b>${esc(a.titulo)}</b><span>${esc(a.texto)}</span></div></div>`).join('')}</div>` : ''}
       ${ui.area === 'conjunta' && temSegundaPessoa() ? cartaoAcerto() : ''}
-      ${destaque ? `<section class="cartao"><div class="cartao-topo"><h2>Meta em destaque</h2><a class="link" href="#planejar">Todas as metas</a></div>${linhaMeta(destaque)}</section>` : ''}
+      ${destaque ? `<section class="cartao"><div class="cartao-topo"><h2>Meta em destaque</h2><a class="link" href="#planejar">Todas as metas</a></div>${linhaMeta(destaque, { compacta: true })}</section>` : ''}
       <div class="colunas">
         <section class="cartao">
           <div class="cartao-topo">
@@ -911,16 +911,20 @@
     </div>`;
   };
 
-  function linhaMeta(m) {
+  function linhaMeta(m, { compacta = false } = {}) {
     const prev = Fin.previsaoMeta(m, hoje(), estado);
     const guardado = Fin.guardadoMeta(estado, m);
     const pct = Math.max(0, Math.min(100, (guardado / m.alvo) * 100));
     const mes = Fin.valorAportesDoMes(estado, m, mesDe(hoje()));
     const texto = prev.pronta ? 'Meta alcançada' : `Faltam ${reais(prev.falta)}${prev.data ? ` · previsão para ${nomeMes(prev.data)}` : ''}`;
     return `<div class="barra-linha">
-      <div class="barra-info"><span>${esc(m.nome)}</span><span class="num mudo">${Math.round(pct)}%</span></div>
-      <div class="trilho" aria-hidden="true"><span class="enche meta" style="width:${pct}%"></span></div>
-      <p class="nota">${reais(guardado)} de ${reais(m.alvo)} · ${esc(texto)}${mes ? ` · ${reais(mes, { sinal: true })} neste mês` : ''}</p>
+      <div class="barra-info"><span>${esc(m.nome)}</span>${compacta ? '' : `<span class="num mudo">${Math.round(pct)}%</span>`}</div>
+      ${compacta ? `<div class="meta-valores"><strong class="num">${reais(guardado)}</strong><span>guardados de ${reais(m.alvo)}</span></div>` : ''}
+      <div class="${compacta ? 'meta-barra' : ''}">
+        <div class="trilho" aria-hidden="true"><span class="enche meta" style="width:${pct}%"></span></div>
+        ${compacta ? `<strong class="num">${Math.round(pct)}%</strong>` : ''}
+      </div>
+      <p class="nota">${compacta ? `Faltam ${reais(prev.falta)}` : `${reais(guardado)} de ${reais(m.alvo)} · ${esc(texto)}${mes ? ` · ${reais(mes, { sinal: true })} neste mês` : ''}`}</p>
       <div class="acoes">
         ${prev.pronta ? '' : `<button type="button" class="btn primario" data-acao="guardar-meta" data-id="${esc(m.id)}">Guardar valor</button>`}
         <button type="button" class="btn" data-acao="ver-meta" data-id="${esc(m.id)}">Ver meta</button>
@@ -932,34 +936,58 @@
     if (!m || m.excluido) return;
     const historico = Fin.aportesDaMeta(estado, m).sort((a, b) => b.data.localeCompare(a.data) || b.atualizadoEm - a.atualizadoEm);
     const guardado = Fin.guardadoMeta(estado, m);
-    const ativa = guardado < m.alvo;
-    abrirFolha(`${topoFolha(m.nome)}
-      <p>${reais(guardado)} de ${reais(m.alvo)}</p>
-      <div class="acoes">
-        ${ativa ? `<button type="button" class="btn primario" data-acao="guardar-meta" data-id="${esc(m.id)}">Guardar valor</button>` : ''}
-        ${guardado > 0 ? `<button type="button" class="btn" data-acao="retirar-meta" data-id="${esc(m.id)}">Retirar valor</button>` : ''}
-        <button type="button" class="btn" data-acao="editar-meta" data-id="${esc(m.id)}">Editar meta</button>
-        ${ativa && estado.config.geral.metaDestaque !== m.id ? `<button type="button" class="btn" data-acao="destacar-meta" data-id="${esc(m.id)}">Destacar no início</button>` : ''}
+    const falta = Math.max(0, m.alvo - guardado);
+    const ativa = falta > 0;
+    const pct = Math.max(0, Math.min(100, (guardado / m.alvo) * 100));
+    const id = esc(m.id);
+    const meses = new Map();
+    historico.forEach((l) => {
+      const mes = mesDe(l.data);
+      if (!meses.has(mes)) meses.set(mes, []);
+      meses.get(mes).push(l);
+    });
+    abrirFolha(`${topoFolha(m.nome, `<details class="meta-menu">
+      <summary class="icone-btn" aria-label="Opções da meta"><span aria-hidden="true">⋯</span></summary>
+      <div class="meta-menu-opcoes">
+        <button type="button" data-acao="editar-meta" data-id="${id}">Editar meta</button>
+        ${ativa && estado.config.geral.metaDestaque !== m.id ? `<button type="button" data-acao="destacar-meta" data-id="${id}">Destacar no início</button>` : ''}
       </div>
-      ${historico.length ? '<div id="grafico-meta"></div>' : ''}
-      <h3>Movimentações</h3>
+    </details>`)}
+      <div class="meta-progresso">
+        <div class="meta-valores"><strong class="num">${reais(guardado)}</strong><span>guardados de ${reais(m.alvo)}</span></div>
+        <div class="meta-barra">
+          <div class="trilho" aria-hidden="true"><span class="enche meta" style="width:${pct}%"></span></div>
+          <strong class="num">${Math.round(pct)}%</strong>
+        </div>
+        <p class="nota">${ativa ? `Faltam ${reais(falta)}` : 'Meta alcançada'}</p>
+      </div>
+      <div class="acoes">
+        ${ativa ? `<button type="button" class="btn primario" data-acao="guardar-meta" data-id="${id}">Guardar valor</button>` : ''}
+        ${guardado > 0 ? `<button type="button" class="btn" data-acao="retirar-meta" data-id="${id}">Retirar valor</button>` : ''}
+      </div>
+      ${historico.length ? '<section class="meta-secao"><h3>Evolução da meta</h3><div id="grafico-meta"></div></section>' : ''}
+      <section class="meta-secao"><h3>Movimentações</h3>
       ${m.guardado ? `<p class="nota">${reais(m.guardado)} informados sem lançamentos individuais.</p>` : ''}
-      ${historico.length ? historico.map((l) => {
+      ${historico.length ? [...meses].map(([mes, movimentos]) => `<div class="meta-mes">
+        <h4>${esc(nomeMes(mes, true))}</h4>
+        ${movimentos.map((l) => {
         const retirada = l.tipo === 'receita';
         return `<div class="linha-item"><button type="button" class="linha-corpo" data-acao="editar-aporte" data-id="${esc(l.id)}">
-          <span class="linha-texto"><b>${retirada ? 'Retirada' : 'Aporte'}</b><small>${dataBR(l.data)} · ${esc(l.contaId ? nomeConta(l.contaId) : retirada ? 'Sem alterar o saldo' : 'Continua no saldo')}</small></span>
+          <span class="linha-texto"><b>${retirada ? 'Retirada' : 'Aporte'}</b><small>${dataCurta(l.data)} · ${esc(contaDoLancamento(l))}</small></span>
           <span class="linha-valor num ${retirada ? 'saida' : 'pos'}">${retirada ? '−' : '+'}${reais(l.valor)}</span>
         </button></div>`;
-      }).join('') : '<p class="nota">Nenhuma movimentação registrada.</p>'}`);
+        }).join('')}
+      </div>`).join('') : '<p class="nota">Nenhuma movimentação registrada.</p>'}</section>`);
     if (historico.length) {
       const pontos = Fin.historicoMeta(m, historico);
       Graficos.linhas($('#grafico-meta'), {
         titulo: 'Evolução da meta',
+        espacoRotulos: 68,
         rotulos: ['Início', ...pontos.map((p) => dataCurta(p.data))],
         rotulosLongos: ['Valor inicial', ...pontos.map((p) => dataBR(p.data))],
         series: [
-          { nome: 'Guardado', cor: 'var(--s1)', valores: [m.guardado || 0, ...pontos.map((p) => p.saldo)], area: true },
-          { nome: 'Objetivo', cor: 'var(--s3)', valores: Array(pontos.length + 1).fill(m.alvo), tracejado: true },
+          { nome: 'Guardado', cor: 'var(--marca)', valores: [m.guardado || 0, ...pontos.map((p) => p.saldo)], area: true },
+          { nome: 'Objetivo', cor: 'var(--tinta-3)', valores: Array(pontos.length + 1).fill(m.alvo), tracejado: true },
         ],
         formatar: reais,
       });
@@ -1094,7 +1122,7 @@
     d.innerHTML = '';
     if (ui.redesenhar) desenhar();
   }
-  const topoFolha = (titulo) => `<div class="folha-topo"><h2 id="folha-titulo">${esc(titulo)}</h2><button type="button" class="icone-btn" data-acao="fechar" aria-label="Fechar">${icone('fechar')}</button></div>`;
+  const topoFolha = (titulo, opcoes = '') => `<div class="folha-topo"><h2 id="folha-titulo">${esc(titulo)}</h2>${opcoes}<button type="button" class="icone-btn" data-acao="fechar" aria-label="Fechar">${icone('fechar')}</button></div>`;
 
   /* ---------- formulário de lançamento ---------- */
   let form = null;

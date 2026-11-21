@@ -342,6 +342,29 @@ input:focus, select:focus { outline: 2px solid var(--marca); outline-offset: 0; 
 .enche.aviso { --c: #fab219; }
 .enche.critico { --c: #e5484d; }
 .enche.meta { --c: var(--marca); }
+
+.meta-progresso {
+  display: grid; gap: 8px; padding: 14px 16px;
+  border: 1px solid var(--linha); border-radius: 14px; background: var(--superficie-2);
+}
+.meta-valores { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.meta-valores strong { font: 700 clamp(22px, 5.5vw, 32px)/1.15 var(--titulo); overflow-wrap: anywhere; }
+.meta-valores span { color: var(--tinta-2); font-size: 13px; }
+.meta-barra { display: flex; align-items: center; gap: 10px; color: var(--marca); }
+.meta-barra .trilho { flex: 1; }
+.meta-menu { position: relative; margin-left: auto; flex: none; }
+.meta-menu summary { list-style: none; cursor: pointer; font-size: 22px; }
+.meta-menu summary::-webkit-details-marker { display: none; }
+.meta-menu-opcoes {
+  position: absolute; z-index: 2; top: calc(100% + 4px); right: 0; min-width: max-content;
+  padding: 4px; border: 1px solid var(--linha); border-radius: 12px;
+  background: var(--superficie); box-shadow: var(--sombra-forte);
+}
+.meta-menu-opcoes button { display: block; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; }
+.meta-menu-opcoes button:hover, .meta-menu-opcoes button:focus-visible { background: var(--superficie-2); }
+.meta-secao { display: grid; gap: 8px; min-width: 0; }
+.meta-secao h3 { margin: 0; font-size: 16px; }
+.meta-mes h4 { margin: 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--tinta-2); }
 @keyframes enche { from { transform: scaleX(0); } }
 
 /* ---------- gráficos ---------- */

@@ -146,7 +146,7 @@
       const n = cfg.rotulos.length;
       const X = (i) => m.l + (n === 1 ? 0 : (i * (w - m.l - m.r)) / (n - 1));
       const Y = (v) => m.t + ((yMax - v) * (h - m.t - m.b)) / (yMax - yMin || 1);
-      const passo = Math.max(1, Math.ceil(46 / ((w - m.l - m.r) / Math.max(1, n - 1))));
+      const passo = Math.max(1, Math.ceil((cfg.espacoRotulos || 46) / ((w - m.l - m.r) / Math.max(1, n - 1))));
       const uid = novoId();
       const idClip = 'c' + uid;
       const efeitos = !cfg.pdf;
