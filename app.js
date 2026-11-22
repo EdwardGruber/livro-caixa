@@ -644,7 +644,7 @@
     const compacto = (v) => reais(v, { compacto: true });
     // Saídas e sobra são medidas contra as entradas do mês; entradas, contra o que já foi recebido.
     const numero = (rotulo, valor, pctBarra, detalhe, titulo, estouro = false) => `<div class="numero${estouro ? ' estouro' : ''}">
-        <small>${rotulo}</small><strong data-valor="${valor}">${compacto(valor)}</strong>
+        <small>${rotulo}</small><strong class="num">${compacto(valor)}</strong>
         <div class="mini" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, pctBarra))}%"></span></div>
         <small class="detalhe" title="${esc(titulo)}">${detalhe}</small></div>`;
     const base = r.entradasCertas;
@@ -662,9 +662,9 @@
         <div class="heroi-faisca" id="heroi-faisca" aria-hidden="true"></div>
         <button type="button" class="heroi-saldo" data-acao="ver-saldo" title="Ver como o saldo é calculado">
           <span class="heroi-rotulo">${ui.area === 'conjunta' ? 'Saldo conjunto hoje' : 'Seu saldo hoje'}${ui.grupo !== 'Tudo' ? ' · ' + esc(ui.grupo) : ''}${icone('direita')}</span>
-          <span class="heroi-valor" id="saldo-heroi">${reais(Fin.saldoHoje(estado, h, ui.grupo))}</span>
+          <span class="heroi-valor num">${reais(Fin.saldoHoje(estado, h, ui.grupo))}</span>
         </button>
-        <div class="heroi-sub">Previsão para o fim de ${esc(mesNome)}: <b>${reais(fimMes.saldo)}</b></div>
+        <div class="heroi-sub"><span>Previsão para o fim de ${esc(mesNome)}</span><b class="num">${reais(fimMes.saldo)}</b></div>
         <div class="numeros">
           ${numero('Entradas<span class="so-largo"> do mês</span>', base, recebido, `${textoPct(recebido)} recebido`, `${compacto(r.entrou)} já recebido`)}
           ${numero('Saídas<span class="so-largo"> do mês</span>', r.saidas, dasEntradas(r.saidas), base > 0 ? `${textoPct(dasEntradas(r.saidas))} das entradas` : 'sem entradas no mês', `${compacto(r.saiu)} já saiu`, r.saidas > base)}
@@ -739,20 +739,29 @@
   }
 
   montar.inicio = (animar) => {
-    const saldo = Fin.saldoHoje(estado, hoje(), ui.grupo);
-    if (animar) {
-      Graficos.contar($('#saldo-heroi'), saldo, (v) => reais(v));
-      $$('.numero strong[data-valor]').forEach((el) => Graficos.contar(el, Number(el.dataset.valor), (v) => reais(v, { compacto: true }), 900));
-    }
     const linhaTopo = dadosSaldo(6);
-    Graficos.faisca($('#heroi-faisca'), linhaTopo.real.map((v, i) => (v != null ? v : linhaTopo.projCertas[i])), linhaTopo.indiceHoje, animar);
+    Graficos.faisca($('#heroi-faisca'), linhaTopo.real.map((v, i) => (v != null ? v : linhaTopo.projCertas[i])), linhaTopo.indiceHoje);
+    atualizarGraficoSaldo(animar);
+  };
+
+  function atualizarGraficoSaldo(animar) {
     const d = graficoSaldo($('#grafico-saldo'), ui.faixa, animar);
+    const frase = $('#frase-saldo');
+    if (!frase) return;
     const m = d.certas.menor;
     const inclui = [];
     if (d.certas.variavelMensal) inclui.push(`${reais(d.certas.variavelMensal)} por mês de gastos variáveis`);
     if (d.certas.metasMensal) inclui.push(`${reais(d.certas.metasMensal)} por mês para metas`);
-    $('#frase-saldo').textContent = `Menor saldo previsto: ${reais(m.saldo)} em ${dataBR(m.data)}.${inclui.length ? ` Inclui ${inclui.join(' e ')}.` : ''}`;
-  };
+    frase.textContent = `Menor saldo previsto: ${reais(m.saldo)} em ${dataBR(m.data)}.${inclui.length ? ` Inclui ${inclui.join(' e ')}.` : ''}`;
+  }
+
+  function selecionarPeriodo(botao, atualizar) {
+    const { acao, valor } = botao.dataset;
+    if (ui[acao] === Number(valor)) return;
+    ui[acao] = Number(valor);
+    $$('button', botao.parentElement).forEach((b) => b.setAttribute('aria-pressed', b === botao));
+    atualizar();
+  }
 
   vistas.lancamentos = () => {
     const r = Fin.resumoMes(estado, ui.mes, ui.grupo);
@@ -878,7 +887,7 @@
 
   montar.graficos = (animar) => {
     Graficos.colunas($('#grafico-colunas'), configColunas(dadosColunas(), animar));
-    graficoSaldo($('#grafico-saldo'), ui.faixa, animar);
+    atualizarGraficoSaldo(animar);
   };
 
   /* ---------- planejar ---------- */
@@ -946,13 +955,14 @@
     </div>`;
   }
 
-  function verMeta(m) {
+  function verMeta(m, guardadoAntes) {
     if (!m || m.excluido) return;
     const historico = Fin.aportesDaMeta(estado, m).sort((a, b) => b.data.localeCompare(a.data) || b.atualizadoEm - a.atualizadoEm);
     const guardado = Fin.guardadoMeta(estado, m);
     const falta = Math.max(0, m.alvo - guardado);
     const ativa = falta > 0;
     const pct = Math.max(0, Math.min(100, (guardado / m.alvo) * 100));
+    const alcancouAgora = guardadoAntes != null && guardadoAntes < m.alvo && !ativa;
     const id = esc(m.id);
     const meses = new Map();
     historico.forEach((l) => {
@@ -967,13 +977,13 @@
         ${ativa && estado.config.geral.metaDestaque !== m.id ? `<button type="button" data-acao="destacar-meta" data-id="${id}">Destacar no início</button>` : ''}
       </div>
     </details>`)}
-      <div class="meta-progresso">
-        <div class="meta-valores"><strong class="num">${reais(guardado)}</strong><span>guardados de ${reais(m.alvo)}</span></div>
+      <div class="meta-progresso${alcancouAgora ? ' meta-alcancou' : ''}">
+        <div class="meta-valores"><strong id="meta-guardado" class="num">${reais(guardado)}</strong><span>guardados de ${reais(m.alvo)}</span></div>
         <div class="meta-barra">
-          <div class="trilho" aria-hidden="true"><span class="enche meta" style="width:${pct}%"></span></div>
-          <strong class="num">${Math.round(pct)}%</strong>
+          <div class="trilho" aria-hidden="true"><span id="meta-barra-atual" class="enche meta" style="width:${pct}%"></span></div>
+          <strong id="meta-percentual" class="num">${Math.round(pct)}%</strong>
         </div>
-        <p class="nota">${ativa ? `Faltam ${reais(falta)}` : 'Meta alcançada'}</p>
+        <p class="nota${ativa ? '' : ' meta-concluida'}">${ativa ? `Faltam ${reais(falta)}` : '✓ Meta alcançada'}</p>
       </div>
       <div class="acoes">
         ${ativa ? `<button type="button" class="btn primario" data-acao="guardar-meta" data-id="${id}">Guardar valor</button>` : ''}
@@ -992,6 +1002,12 @@
         </button></div>`;
         }).join('')}
       </div>`).join('') : '<p class="nota">Nenhuma movimentação registrada.</p>'}</section>`);
+    if (guardadoAntes != null && guardadoAntes !== guardado && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const pctAntes = Math.max(0, Math.min(100, (guardadoAntes / m.alvo) * 100));
+      Graficos.contar($('#meta-guardado'), guardado, reais, 220, guardadoAntes);
+      Graficos.contar($('#meta-percentual'), pct, (p) => `${Math.round(p)}%`, 220, pctAntes);
+      $('#meta-barra-atual').animate?.([{ width: `${pctAntes}%` }, { width: `${pct}%` }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
     if (historico.length) {
       const pontos = Fin.historicoMeta(m, historico);
       Graficos.linhas($('#grafico-meta'), {
@@ -2171,8 +2187,8 @@
     }),
     'confirmar-sim': () => { const f = ui.aoConfirmar; ui.aoConfirmar = null; if (f) f(); },
     grupo: (b) => { ui.grupo = b.dataset.valor; desenhar(true); },
-    faixa: (b) => { ui.faixa = Number(b.dataset.valor); desenhar(true); },
-    periodo: (b) => { ui.periodo = Number(b.dataset.valor); desenhar(true); },
+    faixa: (b) => selecionarPeriodo(b, () => atualizarGraficoSaldo(true)),
+    periodo: (b) => selecionarPeriodo(b, () => Graficos.colunas($('#grafico-colunas'), configColunas(dadosColunas(), true))),
     mes: (b) => { ui.mes = somaMeses(ui.mes, Number(b.dataset.valor)); desenhar(); },
     tipo: (b) => {
       ui.tipo = b.dataset.valor;
@@ -2505,13 +2521,14 @@
       ]).some((p) => p.saldo < 0)) {
         erro.textContent = 'Este valor deixaria a meta com saldo negativo no histórico.';
       } else {
+        const guardadoAntes = Fin.guardadoMeta(estado, meta);
         gravar('lancamentos', {
           ...atual, id: atual?.id || novoId(), tipo, descricao: `${retirada ? 'Retirada' : 'Guardado'}: ${meta.nome}`,
           valor, categoriaId: CATEGORIA_META, contaId, data, certeza: 'certa', pago: true, metaId: meta.id, semCaixa: !contaId,
         });
         fecharFolha();
         concluir();
-        verMeta(estado.metas[meta.id]);
+        verMeta(estado.metas[meta.id], guardadoAntes);
         avisar(retirada ? 'Retirada salva' : 'Aporte salvo');
         return;
       }

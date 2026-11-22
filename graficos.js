@@ -37,8 +37,12 @@
     return `<table><caption class="oculto-visual">${esc(titulo)}</caption><thead><tr><th>Período</th>${series.map((s) => `<th>${esc(s.nome)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table>`;
   }
 
-  /* Monta legenda, área do desenho e botão de tabela; redesenha ao mudar a largura. */
+  const observadores = new WeakMap();
+
+  /* Mantém a tabela aberta ao trocar o período e redesenha quando a largura muda. */
   function montar(el, cfg, desenhar) {
+    const tabelaAberta = el.querySelector('.tabela-rolagem')?.hidden === false;
+    observadores.get(el)?.disconnect();
     el.classList.add('grafico');
     el.innerHTML = `${legendaHtml(cfg.series, cfg.bloco)}
       <div class="plot" tabindex="0" role="group" aria-label="${esc(cfg.titulo)}. Use as setas para percorrer os valores."></div>
@@ -47,6 +51,8 @@
     const plot = el.querySelector('.plot');
     const botao = el.querySelector('[data-tabela]');
     const tabela = el.querySelector('.tabela-rolagem');
+    tabela.hidden = !tabelaAberta;
+    botao.textContent = tabelaAberta ? 'Ocultar tabela' : 'Ver em tabela';
     botao.addEventListener('click', () => {
       tabela.hidden = !tabela.hidden;
       botao.textContent = tabela.hidden ? 'Ver em tabela' : 'Ocultar tabela';
@@ -61,7 +67,11 @@
       animar = false;
     };
     pintar();
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(pintar).observe(plot);
+    if (typeof ResizeObserver !== 'undefined') {
+      const observador = new ResizeObserver(pintar);
+      observador.observe(plot);
+      observadores.set(el, observador);
+    }
   }
 
   function ligarDica(plot, { w, qtd, indicePorX, conteudo, destacar, limpar, xDoIndice }) {
@@ -90,7 +100,8 @@
       mostrar(indicePorX(e.clientX - caixa.left));
     };
     plot.onpointerdown = plot.onpointermove;
-    plot.onpointerleave = esconder;
+    plot.onpointerleave = (e) => { if (e.pointerType !== 'touch') esconder(); };
+    plot.onpointercancel = esconder;
     plot.onblur = esconder;
     plot.onkeydown = (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -194,7 +205,8 @@
         const rect = plot.querySelector(`#${idClip} rect`);
         const t0 = performance.now();
         const passoAnim = (t) => {
-          const p = Math.max(0, Math.min(1, (t - t0) / 900));
+          if (!rect.isConnected) return;
+          const p = Math.max(0, Math.min(1, (t - t0) / 220));
           rect.setAttribute('width', (w + 24) * (1 - Math.pow(1 - p, 3)));
           if (p < 1) requestAnimationFrame(passoAnim);
         };
@@ -254,7 +266,7 @@
         const r = Math.min(4, larg / 2, base - y);
         const d = `M${x} ${base}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + larg - r}Q${x + larg} ${y} ${x + larg} ${y + r}V${base}Z`;
         const previsto = cfg.indiceFuturo != null && i >= cfg.indiceFuturo;
-        const extras = (brilho ? ` filter="url(#g${uid})"` : '') + (animar ? ` class="cresce" style="animation-delay:${i * 35}ms"` : '');
+        const extras = (brilho ? ` filter="url(#g${uid})"` : '') + (animar ? ' class="cresce"' : '');
         return `<path d="${d}" fill="${efeitos ? `url(#b${uid}${j})` : s.cor}"${previsto ? ' opacity=".45"' : ''}${extras}/>`;
       }).join('')).join('');
 
@@ -322,14 +334,15 @@
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(pintar).observe(el);
   }
 
-  /* ---------- número que sobe ao abrir ---------- */
-  function contar(el, valor, formatar, ms = 750) {
+  /* ---------- transição entre valores ---------- */
+  function contar(el, valor, formatar, ms, anterior) {
     el.textContent = formatar(valor);
     if (semMovimento()) return;
+    el.textContent = formatar(anterior);
     const t0 = performance.now();
     const passo = (t) => {
       const p = Math.max(0, Math.min(1, (t - t0) / ms));
-      const atual = p >= 1 ? valor : Math.round(valor * (1 - Math.pow(1 - p, 3)));
+      const atual = p >= 1 ? valor : Math.round(anterior + (valor - anterior) * (1 - Math.pow(1 - p, 3)));
       el.textContent = formatar(atual);
       if (p < 1 && el.isConnected) requestAnimationFrame(passo);
     };
