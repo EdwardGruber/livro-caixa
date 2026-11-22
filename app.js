@@ -208,6 +208,17 @@
     if (!banco.sinc || banco.exemplo) return false;
     if (sinc.emCurso) { sinc.repetir = true; return false; }
     if (navigator.onLine === false) { sinc.situacao = 'offline'; pintarSelo(); return false; }
+    let conexao = banco.sinc;
+    const conexaoAindaAtiva = () => {
+      recarregarSeMudou();
+      if (banco.sinc && banco.sinc.id === conexao.id && banco.sinc.url === conexao.url && banco.sinc.chave === conexao.chave) {
+        conexao = banco.sinc;
+        return true;
+      }
+      if (banco.sinc) sinc.repetir = true;
+      else sinc.situacao = 'desligado';
+      return false;
+    };
     sinc.emCurso = true;
     sinc.situacao = 'enviando';
     pintarSelo();
@@ -217,13 +228,15 @@
       let mudancas;
       do {
         mudancas = Sincronia.montarMudancas(banco.estado, banco.pendentes);
-        const r = await Sincronia.trocarComPlanilha({ url: banco.sinc.url, chave: banco.sinc.chave, desde: banco.sinc.desde || 0, mudancas, buscar: (u, o) => fetch(u, o) });
+        const desde = conexao.desde || 0;
+        const r = await Sincronia.trocarComPlanilha({ url: conexao.url, chave: conexao.chave, desde, mudancas, buscar: (u, o) => fetch(u, o) });
+        if (!conexaoAindaAtiva()) return false;
         Sincronia.limparEnviados(banco.pendentes, mudancas, banco.estado);
         if (Sincronia.aplicarRemotos(banco.estado, r.registros)) mudouAlgo = true;
-        banco.sinc.desde = r.seq;
+        conexao.desde = conexao.desde > desde ? Math.max(conexao.desde, r.seq) : r.seq;
       } while (mudancas.length && Object.keys(banco.pendentes).length);
-      banco.sinc.ultima = Date.now();
-      banco.ultimaUrlSinc = banco.sinc.url;
+      conexao.ultima = Date.now();
+      banco.ultimaUrlSinc = conexao.url;
       sinc.situacao = 'ok';
       sucesso = true;
       refazerVisao();
@@ -234,6 +247,7 @@
       salvar();
       if (mudouAlgo) desenharSePossivel();
     } catch (e) {
+      if (!conexaoAindaAtiva()) return false;
       sinc.situacao = 'erro';
       sinc.mensagem = mensagemErroSinc(e);
     } finally {
@@ -1948,6 +1962,28 @@
     new Blob([JSON.stringify({ app: ID_BACKUP, geradoEm: new Date().toISOString(), estado: banco.estado })], { type: 'application/json' })
   );
 
+  async function confirmarBackupAntes(rotulo, executar) {
+    fecharFolha();
+    recarregarSeMudou();
+    const estadoDoBackup = JSON.stringify(banco.estado);
+    try {
+      await baixarBackup();
+    } catch (e) {
+      avisar('O backup não foi salvo. Os dados continuam neste aparelho.');
+      return;
+    }
+    // O navegador pode iniciar o download sem informar se o arquivo foi salvo.
+    pedirConfirmacao('Você guardou o backup?', 'Confira se o arquivo foi salvo antes de continuar.', rotulo, () => {
+      fecharFolha();
+      recarregarSeMudou();
+      if (JSON.stringify(banco.estado) !== estadoDoBackup) {
+        avisar('Os dados locais mudaram. Repita a operação para salvar um backup atualizado.');
+        return;
+      }
+      executar();
+    });
+  }
+
   function gerarCsv() {
     const celula = (v) => {
       let t = String(v == null ? '' : v);
@@ -1955,8 +1991,10 @@
       return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
     };
     const linhas = vivos(estado, 'lancamentos').sort((a, b) => (a.data < b.data ? -1 : 1)).map((l) => {
-      const v = ((l.tipo === 'receita' ? 1 : -1) * l.valor / 100).toFixed(2).replace('.', ',');
-      return [l.data.split('-').reverse().join('/'), l.tipo === 'receita' ? 'Entrada' : 'Saída', celula(l.descricao), celula(nomeCategoria(l.categoriaId)), celula(nomeConta(l.contaId)), v, Fin.liquidado(estado, l, hoje()) ? 'Sim' : 'Não'].join(';');
+      const receita = l.tipo === 'receita';
+      const tipo = l.metaId ? (receita ? 'Retirada' : 'Aporte') : (receita ? 'Entrada' : 'Saída');
+      const v = ((receita ? 1 : -1) * l.valor / 100).toFixed(2).replace('.', ',');
+      return [l.data.split('-').reverse().join('/'), tipo, celula(l.descricao), celula(nomeCategoria(l.categoriaId)), celula(contaDoLancamento(l)), v, Fin.liquidado(estado, l, hoje()) ? 'Sim' : 'Não'].join(';');
     });
     return '﻿' + ['Data;Tipo;Descrição;Categoria;Conta;Valor;Liquidado', ...linhas].join('\r\n');
   }
@@ -1972,13 +2010,11 @@
         avisar('Este arquivo não é um backup do Finanças G&L.');
         return;
       }
-      pedirConfirmacao('Restaurar backup?', 'Tudo o que está no backup volta a ser como era, em todos os aparelhos, inclusive o que foi excluído ou alterado depois. O que foi lançado depois do backup continua aqui. Antes, uma cópia de agora é baixada.', 'Restaurar', async () => {
-        fecharFolha();
-        await baixarBackup().catch(() => { /* cópia recusada: a pessoa já confirmou a restauração */ });
+      pedirConfirmacao('Restaurar backup?', 'Tudo o que está no backup volta a ser como era, em todos os aparelhos, inclusive o que foi excluído ou alterado depois. O que foi lançado depois do backup continua aqui. Antes, salve uma cópia dos dados atuais.', 'Salvar cópia atual', () => confirmarBackupAntes('Backup salvo, restaurar', () => {
         const total = Sincronia.restaurarBackup(banco.estado, dados.estado, banco.exemplo ? null : banco.pendentes, Date.now());
         concluir();
         avisar(total ? 'Backup restaurado' : 'Tudo já estava como no backup');
-      });
+      }));
     };
     leitor.readAsText(arquivo);
   }
@@ -2007,49 +2043,28 @@
       'Esta planilha já tem outros dados',
       'Esta planilha tem registros diferentes dos deste aparelho. Antes de trocar de base, guarde uma cópia dos dados locais.',
       'Salvar backup',
-      async () => {
-        fecharFolha();
-        recarregarSeMudou();
-        const estadoDoBackup = JSON.stringify(banco.estado);
-        try {
-          await baixarBackup();
-        } catch (e) {
-          avisar('O backup não foi salvo. Os dados continuam neste aparelho.');
-          return;
-        }
-        // O navegador pode iniciar o download sem informar se o arquivo foi salvo.
-        pedirConfirmacao(
-          'Você guardou o backup?',
-          'Confira se o arquivo foi salvo antes de substituir os dados deste aparelho pelos da planilha.',
-          'Backup salvo, usar planilha',
-          async () => {
-            fecharFolha();
-            recarregarSeMudou();
-            if (JSON.stringify(banco.estado) !== estadoDoBackup) {
-              avisar('Os dados locais mudaram. Conecte novamente para salvar um backup atualizado.');
-              return;
-            }
-            banco = bancoNovo();
-            ui.area = 'meu';
-            ui.pedirSaldo = false;
-            ui.entrada = 'conectar';
-            refazerVisao();
-            salvar();
-            desenhar();
-            await concluirConexao(url, chave);
-          }
-        );
-      }
+      () => confirmarBackupAntes('Backup salvo, usar planilha', () => {
+        banco = bancoNovo();
+        ui.area = 'meu';
+        ui.pedirSaldo = false;
+        ui.entrada = 'conectar';
+        refazerVisao();
+        salvar();
+        desenhar();
+        concluirConexao(url, chave);
+      })
     );
   }
 
   async function concluirConexao(url, chave) {
     const anterior = banco.sinc;
-    banco.sinc = { url, chave, desde: 0, ultima: null };
+    const conexao = { id: novoId(), url, chave, desde: 0, ultima: null };
+    banco.sinc = conexao;
     // Envia tudo que este aparelho já tem; os padrões intactos não precisam ir.
     Fin.COLECOES.forEach((c) => Object.values(banco.estado[c]).forEach((r) => { if (r.atualizadoEm > 1) banco.pendentes[c + '|' + r.id] = 1; }));
     salvar();
     const ok = await sincronizar();
+    if (banco.sinc?.id !== conexao.id) return;
     if (!ok) {
       const mensagem = sinc.mensagem || 'Sem internet. Tente de novo quando estiver conectado.';
       banco.sinc = anterior;

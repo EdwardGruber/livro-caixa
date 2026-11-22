@@ -697,8 +697,10 @@
     vivos(estado, 'lancamentos').forEach((l) => {
       if (l.data > hoje) return;
       if (areaDe(l) === AREA_CONJUNTA && l.tipo === 'despesa' && l.pagoPor) {
+        const pagamento = l.parId ? estado.lancamentos[l.parId] : l;
+        if (!pagamento || pagamento.excluido || pagamento.data > hoje || !liquidado(estado, pagamento, hoje)) return;
         saldo += l.pagoPor === AREA_PRIMEIRA ? l.valor * (1 - p1) : -l.valor * p1;
-      } else if (l.acerto && l.transferencia && l.tipo === 'despesa') {
+      } else if (l.acerto && l.transferencia && l.tipo === 'despesa' && liquidado(estado, l, hoje)) {
         saldo += areaDe(l) === AREA_PRIMEIRA ? l.valor : -l.valor;
       }
     });

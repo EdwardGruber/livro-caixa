@@ -610,3 +610,19 @@ test('acerto: divide os gastos pagos do bolso e desconta os acertos feitos', () 
   lanc(e, { tipo: 'receita', valor: 7000, data: '2026-11-06', area: 'p1', transferencia: true, acerto: true });
   assert.equal(Fin.acertoConjunta(e, HOJE), 0);
 });
+
+test('acerto: espera a liquidação na conta pessoal e a confirmação do acerto agendado', () => {
+  const e = base();
+  const cartao = lanc(e, { area: 'p1', contaId: 'visa', valor: 9000, data: '2026-11-04', pago: false });
+  const banco = lanc(e, { area: 'p1', valor: 5000, data: '2026-11-05', pago: false });
+  lanc(e, { area: 'conjunta', pagoPor: 'p1', parId: cartao.id, valor: cartao.valor, data: cartao.data, pago: false });
+  lanc(e, { area: 'conjunta', pagoPor: 'p1', parId: banco.id, valor: banco.valor, data: banco.data, pago: false });
+  lanc(e, { area: 'conjunta', pagoPor: 'p1', parId: 'ausente', valor: 2000, data: banco.data, pago: false });
+  assert.equal(Fin.acertoConjunta(e, '2026-11-20'), 0);
+  banco.pago = true;
+  assert.equal(Fin.acertoConjunta(e, '2026-11-20'), 2500);
+  const acerto = lanc(e, { area: 'p2', transferencia: true, acerto: true, valor: 7000, data: '2026-12-06', pago: false });
+  assert.equal(Fin.acertoConjunta(e, '2026-12-06'), 7000);
+  acerto.pago = true;
+  assert.equal(Fin.acertoConjunta(e, '2026-12-06'), 0);
+});
