@@ -1,7 +1,7 @@
 /* Finanças G&L — permite abrir o app sem internet. Nunca toca nas chamadas à planilha. */
-const VERSAO = 'financasgl-v20';
+const VERSAO = 'financasgl-v21';
 const ARQUIVOS = [
-  './', 'index.html', 'estilo.css', 'tema.js', 'logica.js', 'sincronia.js', 'graficos.js', 'app.js',
+  './', 'index.html', 'estilo.css', 'festas.css', 'tema.js', 'logica.js', 'sincronia.js', 'graficos.js', 'festas.js', 'app.js',
   'pdf.js', 'vendor/jspdf.umd.min.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-maskable-512.png',
 ];
 

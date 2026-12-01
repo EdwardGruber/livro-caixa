@@ -21,6 +21,12 @@ A separação é de organização, não de segurança. As três áreas ficam na 
 
 O PDF é gerado no próprio aparelho, com a biblioteca [jsPDF](https://github.com/parallax/jsPDF) (licença MIT), guardada em `vendor/`.
 
+## Enfeites de fim de ano
+
+De 1º a 25 de dezembro aparecem neve, pisca-pisca, árvore, gorro de Papai Noel e o trenó voando no cartão do saldo. De 26 de dezembro a 6 de janeiro, o trenó dá lugar a fogos de artifício. Na véspera e no dia de Natal, e na virada do ano, a saudação muda.
+
+Em **Ajustes > Aparência > Enfeites de fim de ano** dá para ver o Natal ou o Ano Novo fora da época, ou desligar tudo. A escolha vale só para o aparelho. Se o sistema pede menos movimento, os enfeites aparecem parados e sem neve. Tudo fica em `festas.js` e `festas.css`.
+
 ## Como os dados são guardados
 
 - Cada aparelho guarda uma cópia local e funciona sozinho.

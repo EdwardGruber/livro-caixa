@@ -348,11 +348,13 @@
       $$('#vista .linha-item').slice(0, 14).forEach((el, i) => el.style.setProperty('--j', i));
     }
     montar[ui.vista] && montar[ui.vista](animar);
+    if (window.Festas) Festas.decorar(ui.vista);
   }
 
   function saudacao(nome) {
     const hora = new Date().getHours();
-    const parte = hora < 5 ? 'Boa noite' : hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+    const festa = window.Festas && Festas.saudacao();
+    const parte = festa || (hora < 5 ? 'Boa noite' : hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite');
     const primeiro = String(nome || '').trim().split(/\s+/)[0];
     return primeiro && primeiro !== 'Sem' ? `${parte}, ${primeiro}` : parte;
   }
@@ -1103,6 +1105,9 @@
         <section class="cartao">
           <div class="cartao-topo"><h2>Aparência</h2></div>
           ${segmento('tema', tema, [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], 'largo')}
+          ${window.Festas ? `<p class="rotulo" style="margin:16px 0 6px">Enfeites de fim de ano</p>
+          ${segmento('festas', Festas.escolha(), [['auto', 'Automático'], ['natal', 'Natal'], ['ano-novo', 'Ano Novo'], ['nao', 'Desligados']], 'largo')}
+          <p class="nota" style="margin-top:6px">No automático, o Natal vai de 1º a 25 de dezembro e o Ano Novo, de 26 de dezembro a 6 de janeiro. Vale só para este aparelho.</p>` : ''}
         </section>
         <section class="cartao">
           <div class="cartao-topo"><div><h2>Backup</h2><p class="nota">Uma cópia completa em arquivo, além da planilha.</p></div></div>
@@ -2379,6 +2384,10 @@
       } catch (e) { /* vale só nesta visita */ }
       if (v === 'auto') document.documentElement.removeAttribute('data-theme');
       else document.documentElement.setAttribute('data-theme', v === 'claro' ? 'light' : 'dark');
+      desenhar();
+    },
+    festas: (b) => {
+      Festas.escolher(b.dataset.valor);
       desenhar();
     },
     conectar,
