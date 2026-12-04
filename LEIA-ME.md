@@ -23,7 +23,7 @@ O PDF é gerado no próprio aparelho, com a biblioteca [jsPDF](https://github.co
 
 ## Enfeites de fim de ano
 
-De 1º a 25 de dezembro aparecem neve, pisca-pisca, árvore, gorro de Papai Noel e o trenó voando no cartão do saldo. De 26 de dezembro a 6 de janeiro, o trenó dá lugar a fogos de artifício. Na véspera e no dia de Natal, e na virada do ano, a saudação muda.
+De 1º a 25 de dezembro aparecem neve, pisca-pisca, árvore, gorro de Papai Noel e, no cartão do saldo, o trenó voando e fogos de artifício que de vez em quando escrevem o ano que vem. De 26 de dezembro a 6 de janeiro, o trenó sai e os fogos ficam mais frequentes. Na véspera e no dia de Natal, e na virada do ano, a saudação muda.
 
 Em **Ajustes > Aparência > Enfeites de fim de ano** dá para ver o Natal ou o Ano Novo fora da época, ou desligar tudo. A escolha vale só para o aparelho. Se o sistema pede menos movimento, os enfeites aparecem parados e sem neve. Tudo fica em `festas.js` e `festas.css`.
 

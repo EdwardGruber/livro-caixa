@@ -307,7 +307,7 @@
   function novaCena(o) {
     return {
       canvas: null, ctx: null, host: null, w: 0, h: 0, medir: true, visivel: true,
-      flocos: [], faiscas: [], foguetes: [], claroes: [], proximoFogo: 0.6, acumulo: 0,
+      flocos: [], faiscas: [], foguetes: [], claroes: [], proximoFogo: 0.6, proximoAno: 3, acumulo: 0, base: 0,
       corNeve: '', sprite: null, treno: null, voando: false, fogos: false, ...o,
     };
   }
@@ -326,6 +326,8 @@
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.w = w;
     c.h = h;
+    const quadros = c.host && c.host.querySelector('.numeros');
+    c.base = quadros ? quadros.offsetTop : h * 0.65;
     c.canvas.width = Math.max(1, Math.round(w * dpr));
     c.canvas.height = Math.max(1, Math.round(h * dpr));
     c.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -412,8 +414,10 @@
   function lancarFoguete(c) {
     const alvo = c.h * (0.12 + Math.random() * 0.3);
     const g = c.h * 1.0;
+    // No cartão do saldo, os estouros ficam à direita, longe do valor.
+    const faixa = c.host ? 0.52 + Math.random() * 0.4 : 0.12 + Math.random() * 0.76;
     c.foguetes.push({
-      x: c.w * (0.12 + Math.random() * 0.76), y: c.h + 4,
+      x: c.w * faixa, y: c.h + 4,
       vx: (Math.random() - 0.5) * c.w * 0.04, vy: -Math.sqrt(2 * g * (c.h + 4 - alvo)), g,
       cor: sorteia(PALETA_FOGOS), rastro: [],
     });
@@ -440,13 +444,72 @@
     c.claroes.push({ x, y, vida: 0.32, max: 0.32, r: base * 0.55, cor: corBase });
   }
 
+  /* O ano que está chegando, escrito com faíscas. Em janeiro, é o que acabou de começar. */
+  function anoQueChega(d = new Date()) {
+    return String(d.getMonth() === 0 ? d.getFullYear() : d.getFullYear() + 1);
+  }
+
+  // Pontos que preenchem o texto, medidos a partir do centro dele.
+  function pontosDoTexto(texto, altura) {
+    const tela = document.createElement('canvas');
+    const g = tela.getContext('2d', { willReadFrequently: true });
+    const fonte = `700 ${altura * 1.35}px "Bricolage Grotesque", "Segoe UI", sans-serif`;
+    g.font = fonte;
+    const w = (tela.width = Math.ceil(g.measureText(texto).width) + 4);
+    const h = (tela.height = Math.ceil(altura * 1.5));
+    g.font = fonte;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(texto, w / 2, h / 2);
+    const d = g.getImageData(0, 0, w, h).data;
+    // Pontos sorteados dentro de cada célula: em grade exata, o número pareceria um letreiro de pixels.
+    const passo = Math.max(2.4, altura / 17);
+    const pontos = [];
+    for (let y = 0; y < h - passo; y += passo) {
+      for (let x = 0; x < w - passo; x += passo) {
+        const px = x + Math.random() * passo;
+        const py = y + Math.random() * passo;
+        if (d[(Math.floor(py) * w + Math.floor(px)) * 4 + 3] > 128) pontos.push([px - w / 2, py - h / 2]);
+      }
+    }
+    return pontos;
+  }
+
+  const alturaDoAno = (c) => Math.max(30, Math.min(58, c.w * 0.1));
+
+  // Sobe no espaço livre à direita do saldo, logo acima dos três quadros.
+  function lancarAno(c) {
+    const alvo = Math.min(c.h * 0.42, c.base - alturaDoAno(c) / 2 - 14);
+    const g = c.h;
+    c.foguetes.push({ x: c.w * 0.78, y: c.h + 4, vx: 0, vy: -Math.sqrt(2 * g * (c.h + 4 - alvo)), g, cor: '#ffd24a', rastro: [], texto: anoQueChega() });
+  }
+
+  function escreverAno(c, x, y, texto) {
+    const arrasto = 3.4; // com esse freio, cada faísca para exatamente no seu ponto do desenho
+    for (const [dx, dy] of pontosDoTexto(texto, alturaDoAno(c))) {
+      const vida = 2.7 + Math.random() * 0.7;
+      c.faiscas.push({
+        x, y, vx: dx * arrasto, vy: dy * arrasto, g: 5, arrasto, vida, max: vida,
+        tam: 0.9 + Math.random() * 0.7, rabo: 0.04, cor: Math.random() < 0.25 ? '#fff4d6' : '#ffd24a', cintila: Math.random() < 0.3, segura: true,
+      });
+    }
+    c.claroes.push({ x, y, vida: 0.35, max: 0.35, r: alturaDoAno(c) * 1.6, cor: '#ffd24a' });
+  }
+
   function atualizarFogos(c, dt) {
     c.proximoFogo -= dt;
+    c.proximoAno -= dt;
     if (c.proximoFogo <= 0) {
-      lancarFoguete(c);
       const [a, b] = c.intervaloFogos;
       c.proximoFogo = a + Math.random() * (b - a);
-      if (Math.random() < 0.25) c.proximoFogo *= 0.3; // às vezes saem dois quase juntos
+      if (c.escreveAno && c.proximoAno <= 0) {
+        lancarAno(c);
+        c.proximoAno = 15;
+        c.proximoFogo = 4; // deixa o ano sozinho no céu, para dar tempo de ler
+      } else {
+        lancarFoguete(c);
+        if (Math.random() < 0.25) c.proximoFogo *= 0.3; // às vezes saem dois quase juntos
+      }
     }
     const ctx = c.ctx;
     for (let i = c.foguetes.length - 1; i >= 0; i--) {
@@ -468,7 +531,8 @@
       ctx.globalAlpha = 1;
       ctx.drawImage(spriteOuro, r.x - 4, r.y - 4, 8, 8);
       if (r.vy >= -c.h * 0.04) {
-        explodir(c, r.x, r.y, r.cor);
+        if (r.texto) escreverAno(c, r.x, r.y, r.texto);
+        else explodir(c, r.x, r.y, r.cor);
         c.foguetes.splice(i, 1);
       }
     }
@@ -496,7 +560,8 @@
       p.vy = p.vy * k + p.g * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      let a = Math.pow(p.vida / p.max, 1.4);
+      // As faíscas do ano ficam acesas até perto do fim, para dar tempo de ler.
+      let a = p.segura ? Math.min(1, (p.vida / p.max) * 2.4) : Math.pow(p.vida / p.max, 1.4);
       if (p.cintila && p.vida < p.max * 0.5 && Math.random() < 0.45) a *= 0.15;
       ctx.globalAlpha = a;
       if (p.ponto) {
@@ -615,15 +680,15 @@
     if (!mexe) return;
     // A cena continua a mesma entre um desenho e outro: a neve não recomeça do zero.
     if (!cenaHeroi) {
-      cenaHeroi = novaCena({ areaPorFloco: 7000, minNeve: 16, maxNeve: 48, tamanhoFogos: 0.62, densidadeFogos: 1, intervaloFogos: [0.9, 2.3] });
+      cenaHeroi = novaCena({ areaPorFloco: 7000, minNeve: 16, maxNeve: 48, tamanhoFogos: 0.62, densidadeFogos: 1, fogos: true, escreveAno: true });
       cenaHeroi.corNeve = '255,255,255';
       cenaHeroi.sprite = criarSprite(cenaHeroi.corNeve);
     }
     ligarCanvas(cenaHeroi, heroi.querySelector('.festa-heroi canvas'), heroi);
     cenaHeroi.treno = heroi.querySelector('.festa-treno');
     cenaHeroi.voando = false;
-    cenaHeroi.fogos = f === 'ano-novo';
-    if (!cenaHeroi.fogos) { cenaHeroi.foguetes.length = 0; cenaHeroi.claroes.length = 0; }
+    // No Natal os fogos dividem o céu com o trenó, então saem mais espaçados.
+    cenaHeroi.intervaloFogos = f === 'natal' ? [2.2, 4.4] : [0.9, 2.3];
     cenaHeroi.visivel = true;
     observar(heroi, () => { if (cenaHeroi && cenaHeroi.host === heroi) cenaHeroi.medir = true; });
     if (vigia) vigia.observe(heroi);
