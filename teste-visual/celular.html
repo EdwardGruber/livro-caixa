@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste de visual no celular | Finanças G&amp;L</title>
+<style>
+  body { margin: 0; padding: 24px; background: #9aa09d; font: 14px system-ui, sans-serif; color: #1c1f1e; }
+  p { margin: 0 0 16px; }
+  .telas { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  figure { margin: 0; display: grid; gap: 8px; }
+  iframe { border: 0; border-radius: 28px; background: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
+</style>
+</head>
+<body>
+<p>As duas áreas na largura de um celular (390 px). Role dentro de cada tela.</p>
+<div class="telas">
+  <figure><iframe src="inicio.html" width="390" height="844" title="Minhas, tema claro"></iframe><figcaption>Minhas, tema claro</figcaption></figure>
+  <figure><iframe src="inicio.html?area=conjunta&amp;tema=escuro" width="390" height="844" title="Conjunta, tema escuro"></iframe><figcaption>Conjunta, tema escuro</figcaption></figure>
+</div>
+<script>
+  // ?alto mostra a página inteira de cada tela, sem rolar.
+  if (new URLSearchParams(location.search).has('alto')) document.querySelectorAll('iframe').forEach((f) => { f.height = 2000; });
+</script>
+</body>
+</html>

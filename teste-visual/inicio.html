@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teste de visual: Fita de somar | Finanças G&amp;L</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap">
+<style>
+/* Conceito "Fita de somar": a faixa do topo é a máquina, na tinta da área; dela sai uma bobina de papel
+   que imprime os próximos 30 dias com o saldo corrente. Subtração em tinta vermelha, subtotal ◇, total *.
+   Só a fita tem sombra e forma de objeto; o resto fica quieto, direto sobre a mesa. */
+:root {
+  color-scheme: light;
+  --papel: #fbfbf8;
+  --impressao: #26282b;
+  --impressao-leve: #7b8086;
+  --vermelho: #c42b2b;
+  --grafite: #2a2d31;
+  --grafite-2: #5a6067;
+  --mesa: #e8ece9;
+  --linha: #cdd5d1;
+  --trilho: #d7ddda;
+  --tinta: #0e5a45;
+  --tinta-texto: #0e5a45;
+  --fenda: #052a20;
+  --sobre-tinta: #ffffff;
+  --texto: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --fita: "Martian Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+body[data-area="conjunta"] {
+  --tinta: #4a2e8c; --tinta-texto: #4a2e8c; --fenda: #1d0f45; --mesa: #ebe9f1; --linha: #d3cfe0; --trilho: #dcd8e7;
+}
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --papel: #e7e7e0; --impressao: #232528; --impressao-leve: #6f747a; --vermelho: #b3261f;
+  --grafite: #e3e9e6; --grafite-2: #9ba7a2; --mesa: #0c1613; --linha: #243330; --trilho: #1d2a26;
+  --tinta: #146b52; --tinta-texto: #74d3b0; --fenda: #020b08;
+}
+:root[data-tema="escuro"] body[data-area="conjunta"] {
+  --tinta: #5b3fa6; --tinta-texto: #bba8f5; --fenda: #07031a; --mesa: #12101d; --linha: #2a2640; --trilho: #221e35;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--mesa); color: var(--grafite);
+  font: 400 16px/1.5 var(--texto); -webkit-font-smoothing: antialiased;
+  transition: background-color .4s ease;
+}
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--tinta-texto); outline-offset: 3px; border-radius: 4px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- faixa do teste (não faz parte do design) ---------- */
+.teste {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 8px 16px; font-size: 13px; color: #4b5157; background: #f6f6f4; border-bottom: 1px solid #d9dcda;
+}
+:root[data-tema="escuro"] .teste { background: #1b1f1e; color: #b6bdb9; border-color: #2c3331; }
+.teste-tema { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid currentColor; border-radius: 8px; }
+.teste-tema button { padding: 3px 10px; border-radius: 6px; font-size: 13px; }
+.teste-tema button[aria-pressed="true"] { background: #2a2d31; color: #fff; }
+:root[data-tema="escuro"] .teste-tema button[aria-pressed="true"] { background: #e3e9e6; color: #111; }
+
+/* ---------- estrutura ---------- */
+.moldura { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100dvh; }
+.lateral { display: none; }
+.principal { min-width: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- a máquina: faixa na tinta da área ---------- */
+.maquina {
+  background: var(--tinta); color: var(--sobre-tinta);
+  padding: 18px max(20px, env(safe-area-inset-right, 0px)) 52px max(20px, env(safe-area-inset-left, 0px));
+  transition: background-color .4s ease;
+}
+.maquina-topo { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 16px; }
+.saudacao h1 { font: 600 20px/1.25 var(--texto); }
+.saudacao p { font-size: 14px; opacity: .8; }
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.area { display: inline-flex; padding: 3px; border-radius: 11px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .38); }
+.area button { min-height: 36px; padding: 4px 16px; border-radius: 8px; font-size: 14.5px; font-weight: 500; color: rgb(255 255 255 / .86); transition: background-color .2s, color .2s; }
+.area button[aria-pressed="true"] { background: var(--sobre-tinta); color: var(--tinta); font-weight: 650; }
+.area button:focus-visible, .lancar-topo:focus-visible { outline-color: #fff; }
+.sinc { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; opacity: .85; }
+.sinc i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; }
+.lancar-topo { display: none; }
+
+.saldo { margin-top: 30px; }
+.saldo-rotulo { font-size: 15px; opacity: .85; }
+.saldo-valor {
+  display: block; margin-top: 2px;
+  font: 500 clamp(46px, 13.5vw, 80px)/1 var(--fita); font-variation-settings: "wdth" 75;
+  letter-spacing: -.07em; overflow-wrap: anywhere;
+}
+.saldo-valor small { font-size: .4em; letter-spacing: 0; margin-right: .2em; vertical-align: .9em; font-variation-settings: "wdth" 87.5; }
+
+/* ---------- corpo ---------- */
+.corpo {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- a fita ---------- */
+.fita-bloco { position: relative; margin-top: -26px; padding-inline: 6px; }
+/* A fenda da máquina, por onde o papel sai. */
+.fita-bloco::before {
+  content: ""; position: absolute; z-index: 2; top: 0; left: -6px; right: -6px; height: 12px; border-radius: 6px;
+  background: var(--fenda); box-shadow: inset 0 3px 4px rgb(0 0 0 / .55), 0 1px 0 rgb(255 255 255 / .12);
+  transition: background-color .4s ease;
+}
+.fita-sombra { position: relative; z-index: 1; padding-top: 5px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .12)) drop-shadow(0 14px 16px rgb(10 30 22 / .16)); }
+.fita {
+  --dente: 12px;
+  margin: 0; padding: 26px 18px 34px; list-style: none;
+  background: var(--papel); color: var(--impressao);
+  font: 400 13.5px/1.45 var(--fita); font-variation-settings: "wdth" 80;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--dente) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--dente) 100%;
+}
+.fita-cabeca { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px dashed currentColor; color: var(--impressao-leve); font-size: 12.5px; }
+.fl { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) auto 1.3em; column-gap: 8px; align-items: baseline; padding: 6px 0; }
+.fl-data { color: var(--impressao-leve); white-space: nowrap; }
+.fl-desc { overflow-wrap: anywhere; }
+.fl-valor { position: relative; text-align: right; }
+.fl-sinal { text-align: center; }
+.fl--saida .fl-valor, .fl--saida .fl-sinal { color: var(--vermelho); }
+.fl--est { color: var(--impressao-leve); }
+.fl--est .fl-valor, .fl--est .fl-sinal { color: color-mix(in srgb, var(--vermelho) 72%, var(--papel)); }
+.fl--sub, .fl--total { font-weight: 650; margin-top: 6px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
+.fl--total { border-top: 3px double currentColor; margin-top: 8px; font-size: 15px; }
+.fl--abre { font-weight: 650; }
+/* O menor saldo vem circulado à caneta, na tinta da área. */
+.caneta { position: absolute; left: -18px; top: -9px; width: calc(100% + 26px); height: calc(100% + 17px); overflow: visible; pointer-events: none; }
+.caneta path { fill: none; stroke: var(--tinta); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+:root[data-tema="escuro"] .caneta path { stroke: var(--tinta); }
+.fita-nota { margin: 14px 4px 0; font-size: 13.5px; color: var(--grafite-2); max-width: 46ch; }
+
+/* Ao abrir e ao trocar de área, a fita é impressa linha por linha e depois a caneta circula o menor saldo. */
+.fita.imprime { animation: alimenta var(--t, 1s) steps(var(--linhas, 12), end) both; }
+.fita.imprime .caneta path { animation: risca .55s cubic-bezier(.4, 0, .2, 1) calc(var(--t, 1s) + .15s) both; }
+@keyframes alimenta { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes risca { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.caneta path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+
+/* ---------- blocos sobre a mesa ---------- */
+.lado { display: grid; gap: 44px; min-width: 0; }
+.bloco { display: grid; gap: 14px; min-width: 0; }
+.bloco-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bloco h2 { font: 650 20px/1.25 var(--texto); }
+.link { font-size: 14.5px; font-weight: 550; color: var(--tinta-texto); text-underline-offset: 3px; }
+.frase { max-width: 60ch; font-size: 16px; line-height: 1.6; color: var(--grafite-2); }
+.frase b { color: var(--grafite); font-weight: 650; }
+
+/* mês: uma barra só, do tamanho das entradas */
+.barra-mes { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--trilho); }
+.barra-mes span { display: block; height: 100%; }
+.barra-mes .saiu { background: var(--vermelho); }
+.barra-mes .vai-sair { background: repeating-linear-gradient(-45deg, var(--vermelho) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1.5px var(--vermelho); }
+.barra-mes .sobra { background: var(--tinta-texto); }
+.legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--grafite-2); }
+.legenda span { display: inline-flex; align-items: center; gap: 7px; }
+.legenda i { width: 12px; height: 12px; border-radius: 2px; }
+.legenda .saiu { background: var(--vermelho); }
+.legenda .vai-sair { background: repeating-linear-gradient(-45deg, var(--vermelho) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--vermelho); }
+.legenda .sobra { background: var(--tinta-texto); }
+
+/* gráfico */
+.periodo { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--linha); }
+.periodo button { min-height: 32px; padding: 2px 12px; border-radius: 7px; font-size: 14px; color: var(--grafite-2); }
+.periodo button[aria-pressed="true"] { background: var(--grafite); color: var(--mesa); font-weight: 600; }
+.grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico text { fill: var(--grafite-2); font: 500 14px var(--texto); font-variant-numeric: tabular-nums; }
+.grafico .grade { stroke: var(--linha); stroke-width: 1; }
+.grafico .curva { fill: none; stroke: var(--tinta-texto); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.grafico .ponto { fill: var(--tinta-texto); }
+.grafico .rotulo-fim { fill: var(--grafite); font-weight: 650; font-size: 15px; }
+
+/* meta e limites */
+.meta-nome { font: 600 17px/1.3 var(--texto); }
+.meta-valores { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.meta-valores strong { font: 650 28px/1.15 var(--texto); letter-spacing: -.01em; }
+.meta-valores span { color: var(--grafite-2); font-size: 15px; }
+.trilho { height: 8px; border-radius: 4px; background: var(--trilho); overflow: hidden; }
+.trilho span { display: block; height: 100%; border-radius: 4px; background: var(--tinta-texto); }
+.trilho .perto { background: #c98a06; }
+.trilho .passou { background: var(--vermelho); }
+.meta-rodape { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--grafite-2); }
+.acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 10px; font-weight: 600; font-size: 15px; }
+.btn.cheio { background: var(--tinta); color: var(--sobre-tinta); }
+.btn.contorno { box-shadow: inset 0 0 0 1.5px var(--linha); }
+.limite { display: grid; gap: 7px; padding-block: 4px; }
+.limite-info { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.limite-info span:last-child { color: var(--grafite-2); }
+.vazio { color: var(--grafite-2); max-width: 52ch; }
+
+/* ---------- navegação ---------- */
+.barra-baixo {
+  position: fixed; z-index: 20; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: color-mix(in srgb, var(--mesa) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-top: 1px solid var(--linha);
+}
+.aba { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 62px; min-width: 0; font-size: 11.5px; font-weight: 500; color: var(--grafite-2); text-decoration: none; }
+.aba svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.aba[aria-current="page"] { color: var(--tinta-texto); font-weight: 650; }
+.lancar {
+  position: fixed; z-index: 21; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 8px; height: 54px; padding: 0 20px 0 16px; border-radius: 14px;
+  background: var(--tinta); color: var(--sobre-tinta); font-weight: 650; font-size: 16px;
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / .45);
+}
+.lancar svg, .lancar-topo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+/* ---------- computador ---------- */
+@media (min-width: 900px) {
+  .moldura { grid-template-columns: 228px minmax(0, 1fr); }
+  .lateral {
+    position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 2px; padding: 22px 14px;
+    border-right: 1px solid var(--linha);
+  }
+  .marca { font: 700 21px/1.2 var(--texto); font-variation-settings: "wdth" 112; padding: 0 12px 22px; color: var(--tinta-texto); }
+  .lateral .aba { flex-direction: row; justify-content: flex-start; gap: 12px; height: 44px; padding: 0 12px; border-radius: 9px; font-size: 15px; }
+  .lateral .aba:hover { background: color-mix(in srgb, var(--grafite) 6%, transparent); }
+  .lateral .aba[aria-current="page"] { background: var(--papel); color: var(--tinta); }
+  :root[data-tema="escuro"] .lateral .aba[aria-current="page"] { background: color-mix(in srgb, var(--tinta-texto) 14%, transparent); color: var(--tinta-texto); }
+  .lateral .rodape { margin-top: auto; display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--linha); }
+  .perfil { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .perfil i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font: 650 15px var(--texto); font-style: normal; background: var(--tinta); color: var(--sobre-tinta); }
+  .perfil b { display: block; font-size: 14.5px; font-weight: 600; }
+  .perfil small { font-size: 13px; color: var(--grafite-2); }
+  .barra-baixo, .lancar { display: none; }
+  .lancar-topo {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px 4px 12px; border-radius: 10px;
+    background: var(--sobre-tinta); color: var(--tinta); font-weight: 650;
+  }
+  .maquina { padding: 26px 40px 56px; }
+  .saldo { margin-top: 34px; }
+  .corpo { grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); gap: 56px; padding: 0 40px; align-items: start; }
+  .fita-bloco { margin-top: -28px; }
+  .lado { padding-top: 34px; }
+  .principal { padding-bottom: 64px; }
+}
+@media (max-width: 420px) {
+  .fita { padding-inline: 14px; font-size: 13px; }
+  .fl { grid-template-columns: 5.2em minmax(0, 1fr) auto 1.1em; column-gap: 6px; }
+  .fl--total { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body data-area="p1">
+<div class="teste" role="note">
+  <span>Teste de visual para aprovação, com os dados de exemplo do app. Nada aqui mexe no app de verdade.</span>
+  <span class="teste-tema" role="group" aria-label="Tema da prévia">
+    <button type="button" data-tema="claro" aria-pressed="true">Claro</button>
+    <button type="button" data-tema="escuro" aria-pressed="false">Escuro</button>
+  </span>
+</div>
+
+<div class="moldura">
+  <nav class="lateral" aria-label="Seções">
+    <div class="marca">Finanças G&amp;L</div>
+    <a class="aba" href="#" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Início</a>
+    <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Lançamentos</a>
+    <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>Fixos</a>
+    <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="M5 20V11M11 20V5M17 20v-7M2 20h20"/></svg>Gráficos</a>
+    <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></svg>Planejar</a>
+    <div class="rodape">
+      <a class="aba" href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</a>
+      <div class="perfil"><i>P</i><span><b>Pessoa 1</b><small id="perfil-area">Minhas finanças</small></span></div>
+    </div>
+  </nav>
+
+  <main class="principal">
+    <header class="maquina">
+      <div class="maquina-topo">
+        <div class="saudacao">
+          <h1>Boa tarde, Pessoa 1</h1>
+          <p>Sexta-feira, 11 de dezembro</p>
+        </div>
+        <div class="controles">
+          <span class="area" role="group" aria-label="Área">
+            <button type="button" data-area="p1" aria-pressed="true">Minhas</button>
+            <button type="button" data-area="conjunta" aria-pressed="false">Conjunta</button>
+          </span>
+          <span class="sinc"><i aria-hidden="true"></i>Dados de exemplo</span>
+          <button type="button" class="lancar-topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Lançar</button>
+        </div>
+      </div>
+      <div class="saldo">
+        <p class="saldo-rotulo" id="saldo-rotulo">Seu saldo hoje</p>
+        <span class="saldo-valor num" id="saldo-valor"></span>
+      </div>
+    </header>
+
+    <div class="corpo">
+      <section class="fita-bloco" aria-label="Próximos 30 dias">
+        <div class="fita-sombra">
+          <ol class="fita" id="fita"></ol>
+        </div>
+        <p class="fita-nota" id="fita-nota"></p>
+      </section>
+
+      <div class="lado">
+        <section class="bloco" aria-labelledby="mes-titulo">
+          <h2 id="mes-titulo">Dezembro até agora</h2>
+          <p class="frase" id="mes-frase"></p>
+          <div class="barra-mes" id="mes-barra" aria-hidden="true"></div>
+          <div class="legenda" id="mes-legenda" aria-hidden="true"></div>
+        </section>
+
+        <section class="bloco" aria-labelledby="proj-titulo">
+          <div class="bloco-topo">
+            <h2 id="proj-titulo">Para onde o saldo vai</h2>
+            <span class="periodo" role="group" aria-label="Período">
+              <button type="button" data-meses="6" aria-pressed="false">6 meses</button>
+              <button type="button" data-meses="12" aria-pressed="true">1 ano</button>
+            </span>
+          </div>
+          <p class="frase" id="proj-frase"></p>
+          <div class="grafico" id="grafico"></div>
+        </section>
+
+        <section class="bloco" aria-labelledby="meta-titulo" id="meta-bloco">
+          <div class="bloco-topo">
+            <h2 id="meta-titulo">Meta em destaque</h2>
+            <a class="link" href="#">Todas as metas</a>
+          </div>
+          <div id="meta"></div>
+        </section>
+
+        <section class="bloco" aria-labelledby="lim-titulo">
+          <div class="bloco-topo">
+            <h2 id="lim-titulo">Limites do mês</h2>
+            <a class="link" href="#">Definir</a>
+          </div>
+          <div id="limites"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<nav class="barra-baixo" aria-label="Seções">
+  <a class="aba" href="#" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Início</a>
+  <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Lançamentos</a>
+  <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>Fixos</a>
+  <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="M5 20V11M11 20V5M17 20v-7M2 20h20"/></svg>Gráficos</a>
+  <a class="aba" href="#"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></svg>Planejar</a>
+</nav>
+<button type="button" class="lancar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Lançar</button>
+
+<script>
+/* Números tirados dos dados de exemplo do app em 11/12/2026 (Fin.resumoMes, Fin.projetar, Fin.proximos). */
+const DADOS = {
+  p1: {
+    rotuloSaldo: 'Seu saldo hoje',
+    perfil: 'Minhas finanças',
+    saldo: 3258561,
+    fita: [
+      { t: 'abre', d: '11 dez', x: 'Saldo de hoje', v: 3258561 },
+      { t: 'saida', d: '12 dez', x: 'Plano de saúde', v: 62000 },
+      { t: 'saida', d: '15 dez', x: 'Internet e celular', v: 18900 },
+      { t: 'est', d: 'até 31', x: 'Dia a dia, estimativa', v: 47462 },
+      { t: 'sub', d: '31 dez', x: 'Fim de dezembro', v: 3130199 },
+      { t: 'est', d: '1–4 jan', x: 'Dia a dia, estimativa', v: 18952 },
+      { t: 'sub', d: '4 jan', x: 'Menor saldo previsto', v: 3111247, menor: true },
+      { t: 'entrada', d: '5 jan', x: 'Salário', v: 720000 },
+      { t: 'saida', d: '5 jan', x: 'Fatura do cartão', v: 120401 },
+      { t: 'saida', d: '8 jan', x: 'Anuidade e sistema do escritório', v: 32000 },
+      { t: 'saida', d: '10 jan', x: 'Aluguel', v: 210000 },
+      { t: 'est', d: '5–10 jan', x: 'Dia a dia, estimativa', v: 28429 },
+      { t: 'total', d: '10 jan', x: 'Saldo previsto', v: 3440417 },
+    ],
+    nota: 'O dia a dia é a média dos gastos variáveis dos últimos 3 meses: R$ 1.468,81 por mês.',
+    mes: { entrou: 720000, saiu: 265508, vaiSair: 201301, sobra: 253191 },
+    proj: { hoje: 3258561, finais: [3130199, 3260017, 3320746, 3526475, 3732204, 3937933, 4143662, 4349391, 4555120, 4799749, 5044378, 5289007, 5533636] },
+    meta: { nome: 'Reserva de emergência', guardado: 850000, alvo: 3000000 },
+    limites: [{ nome: 'Mercado', gasto: 82996, limite: 110000 }, { nome: 'Lazer', gasto: 16423, limite: 40000 }],
+  },
+  conjunta: {
+    rotuloSaldo: 'Saldo conjunto hoje',
+    perfil: 'Área conjunta',
+    saldo: 1515000,
+    fita: [
+      { t: 'abre', d: '11 dez', x: 'Saldo de hoje', v: 1515000 },
+      { t: 'saida', d: '12 dez', x: 'Contas da casa', v: 95000 },
+      { t: 'saida', d: '15 dez', x: 'Compras da casa', v: 130000 },
+      { t: 'sub', d: '15 dez', x: 'Menor saldo previsto', v: 1290000, menor: true },
+      { t: 'sub', d: '31 dez', x: 'Fim de dezembro', v: 1290000 },
+      { t: 'entrada', d: '6 jan', x: 'Depósito dos dois', v: 400000 },
+      { t: 'total', d: '10 jan', x: 'Saldo previsto', v: 1690000 },
+    ],
+    nota: 'A Conjunta ainda não tem gastos do dia a dia estimados.',
+    mes: { entrou: 400000, saiu: 0, vaiSair: 225000, sobra: 175000 },
+    proj: { hoje: 1515000, finais: [1290000, 1465000, 1640000, 1815000, 1990000, 2165000, 2340000, 2515000, 2690000, 2865000, 3040000, 3215000, 3390000] },
+    meta: null,
+    limites: [],
+  },
+};
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const n = (c) => fmt.format(c / 100);
+const r$ = (c) => 'R$ ' + n(c);
+const $ = (s) => document.querySelector(s);
+const reduz = matchMedia('(prefers-reduced-motion: reduce)');
+let area = 'p1';
+let meses = 12;
+
+const SINAL = { saida: '−', est: '−', entrada: '+', sub: '◇', total: '*', abre: '' };
+const LEITURA = { saida: 'menos ', est: 'menos, estimado, ', entrada: 'mais ', sub: '', total: '', abre: '' };
+const CANETA = '<svg class="caneta" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M10 24 C 6 9, 38 2, 68 4 C 93 6, 100 18, 93 29 C 85 39, 38 40, 15 34 C 3 30, 2 17, 16 10"/></svg>';
+
+function desenharFita(animar) {
+  const d = DADOS[area];
+  const linhas = d.fita.map((l) => `
+    <li class="fl fl--${l.t}">
+      <span class="fl-data">${l.d}</span>
+      <span class="fl-desc">${l.x}</span>
+      <span class="fl-valor num"><span class="oculto">${LEITURA[l.t]}R$ </span>${n(l.v)}${l.menor ? CANETA : ''}</span>
+      <span class="fl-sinal" aria-hidden="true">${SINAL[l.t]}</span>
+    </li>`).join('');
+  const fita = $('#fita');
+  fita.innerHTML = `<li class="fita-cabeca" aria-hidden="true"><span>Próximos 30 dias</span><span>R$</span></li>${linhas}`;
+  fita.setAttribute('aria-label', 'Próximos 30 dias, com o saldo previsto');
+  $('#fita-nota').textContent = d.nota;
+  fita.classList.remove('imprime');
+  if (animar && !reduz.matches) {
+    fita.style.setProperty('--linhas', d.fita.length + 2);
+    fita.style.setProperty('--t', (d.fita.length + 2) * 80 + 'ms');
+    void fita.offsetWidth;
+    fita.classList.add('imprime');
+  }
+}
+
+function desenharMes() {
+  const m = DADOS[area].mes;
+  const pct = (v) => (v / m.entrou) * 100;
+  const partes = [];
+  partes.push(`Entraram <b class="num">${r$(m.entrou)}</b>, tudo já recebido.`);
+  if (m.saiu > 0) partes.push(`Saíram <b class="num">${r$(m.saiu)}</b> e ainda vão sair <b class="num">${r$(m.vaiSair)}</b>.`);
+  else partes.push(`Ainda vão sair <b class="num">${r$(m.vaiSair)}</b>.`);
+  partes.push(`Se tudo sair como previsto, sobram <b class="num">${r$(m.sobra)}</b>, ${Math.round(pct(m.sobra))}% do que entrou.`);
+  $('#mes-frase').innerHTML = partes.join(' ');
+  $('#mes-barra').innerHTML = `${m.saiu ? `<span class="saiu" style="width:${pct(m.saiu)}%"></span>` : ''}<span class="vai-sair" style="width:${pct(m.vaiSair)}%"></span><span class="sobra" style="width:${pct(m.sobra)}%"></span>`;
+  $('#mes-legenda').innerHTML = `${m.saiu ? '<span><i class="saiu"></i>Já saiu</span>' : ''}<span><i class="vai-sair"></i>Vai sair</span><span><i class="sobra"></i>Sobra</span>`;
+}
+
+function desenharGrafico() {
+  const p = DADOS[area].proj;
+  const finais = p.finais.slice(0, meses + 1);
+  const pontos = [p.hoje, ...finais];
+  // Desenhado na largura real do contêiner, para o texto do gráfico ficar sempre no tamanho certo.
+  const W = Math.max(280, Math.round($('#grafico').clientWidth || 620)), H = W < 480 ? 200 : 220, esq = 48, dir = 64, topo = 12, base = 28;
+  const maxV = Math.ceil(Math.max(...pontos) / 1000000) * 1000000;
+  const x = (i) => esq + (i / (pontos.length - 1)) * (W - esq - dir);
+  const y = (v) => topo + (1 - v / maxV) * (H - topo - base);
+  const passo = maxV / 4;
+  let svg = '';
+  for (let k = 0; k <= 4; k++) {
+    const v = k * passo;
+    svg += `<line class="grade" x1="${esq}" x2="${W - dir + 8}" y1="${y(v)}" y2="${y(v)}"/>`;
+    svg += `<text x="${esq - 8}" y="${y(v) + 4}" text-anchor="end">${v === 0 ? '0' : Math.round(v / 100000) + ' mil'}</text>`;
+  }
+  const pulo = meses === 12 ? 3 : W < 480 ? 2 : 1;
+  pontos.forEach((_, i) => {
+    if (i === 0) { svg += `<text x="${x(0)}" y="${H - 6}" text-anchor="start">hoje</text>`; return; }
+    const idx = i - 1;
+    if (idx === 0 || idx % pulo !== 0) return;
+    const mes = (11 + idx) % 12;
+    const ano = idx >= 1 ? '/27' : '';
+    svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${MESES[mes]}${mes === 0 || idx === pontos.length - 2 ? ano : ''}</text>`;
+  });
+  const caminho = pontos.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  svg += `<path class="curva" d="${caminho}"/>`;
+  const ult = pontos[pontos.length - 1];
+  svg += `<circle class="ponto" cx="${x(pontos.length - 1)}" cy="${y(ult)}" r="4.5"/>`;
+  svg += `<text class="rotulo-fim" x="${x(pontos.length - 1) + 10}" y="${y(ult) + 4.5}">${Math.round(ult / 100000).toLocaleString('pt-BR')} mil</text>`;
+  $('#grafico').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo previsto mês a mês, de hoje a ${MESES_LONGOS[(11 + meses) % 12]} de ${meses >= 1 ? 2027 : 2026}">${svg}</svg>`;
+  const mesFim = MESES_LONGOS[(11 + meses) % 12];
+  $('#proj-frase').innerHTML = `Só com as entradas certas, o saldo chega a <b class="num">${r$(ult)}</b> no fim de ${mesFim} de 2027.`;
+}
+
+function desenharMeta() {
+  const m = DADOS[area].meta;
+  $('#meta-bloco').hidden = !m;
+  if (!m) return;
+  const pct = Math.round((m.guardado / m.alvo) * 100);
+  $('#meta').innerHTML = `
+    <div class="bloco" style="gap:10px">
+      <p class="meta-nome">${m.nome}</p>
+      <div class="meta-valores"><strong class="num">${r$(m.guardado)}</strong><span>guardados de ${r$(m.alvo)}</span></div>
+      <div class="trilho" role="img" aria-label="${pct}% da meta"><span style="width:${pct}%"></span></div>
+      <div class="meta-rodape"><span>Faltam <span class="num">${r$(m.alvo - m.guardado)}</span></span><span class="num">${pct}%</span></div>
+      <div class="acoes" style="margin-top:6px"><button type="button" class="btn cheio">Guardar valor</button><button type="button" class="btn contorno">Ver meta</button></div>
+    </div>`;
+}
+
+function desenharLimites() {
+  const l = DADOS[area].limites;
+  if (!l.length) { $('#limites').innerHTML = '<p class="vazio">Defina um limite para uma categoria em Ajustes e acompanhe aqui quanto já foi gasto.</p>'; return; }
+  $('#limites').innerHTML = l.map((c) => {
+    const pct = Math.min(100, (c.gasto / c.limite) * 100);
+    const nivel = c.gasto > c.limite ? 'passou' : c.gasto >= c.limite * .8 ? 'perto' : '';
+    return `<div class="limite"><div class="limite-info"><span>${c.nome}</span><span class="num">${r$(c.gasto)} de ${r$(c.limite)}</span></div><div class="trilho"><span class="${nivel}" style="width:${pct}%"></span></div></div>`;
+  }).join('');
+}
+
+function desenharTudo(animar) {
+  const d = DADOS[area];
+  document.body.dataset.area = area;
+  $('#saldo-rotulo').textContent = d.rotuloSaldo;
+  const [inteiro, centavos] = n(d.saldo).split(',');
+  $('#saldo-valor').innerHTML = `<small>R$</small>${inteiro},${centavos}`;
+  $('#perfil-area').textContent = d.perfil;
+  desenharFita(animar);
+  desenharMes();
+  desenharGrafico();
+  desenharMeta();
+  desenharLimites();
+}
+
+document.querySelectorAll('.area button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.area === area) return;
+  area = b.dataset.area;
+  document.querySelectorAll('.area button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  desenharTudo(true);
+}));
+document.querySelectorAll('.periodo button').forEach((b) => b.addEventListener('click', () => {
+  meses = Number(b.dataset.meses);
+  document.querySelectorAll('.periodo button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  desenharGrafico();
+}));
+document.querySelectorAll('.teste-tema button').forEach((b) => b.addEventListener('click', () => {
+  document.documentElement.dataset.tema = b.dataset.tema;
+  document.querySelectorAll('.teste-tema button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+}));
+
+let largura = 0;
+new ResizeObserver(([e]) => {
+  const w = Math.round(e.contentRect.width);
+  if (w && Math.abs(w - largura) > 2) { largura = w; desenharGrafico(); }
+}).observe($('#grafico'));
+
+/* Para abrir direto num estado: ?area=conjunta&tema=escuro */
+const pedido = new URLSearchParams(location.search);
+if (pedido.get('area') === 'conjunta') document.querySelector('.area [data-area="conjunta"]').click();
+else desenharTudo(true);
+if (pedido.get('tema') === 'escuro') document.querySelector('.teste-tema [data-tema="escuro"]').click();
+</script>
+</body>
+</html>

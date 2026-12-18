@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antes e depois | Finanças G&amp;L</title>
+<style>
+  body { margin: 0; padding: 16px 20px 32px; background: #8f9693; font: 14px/1.4 system-ui, sans-serif; color: #15191a; }
+  .barra { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 16px; }
+  .grupo { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: rgb(255 255 255 / .35); }
+  .grupo a { padding: 4px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
+  .grupo a[aria-current="true"] { background: #15191a; color: #fff; }
+  .telas { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  figure { margin: 0; display: grid; gap: 6px; }
+  figcaption { font-weight: 600; font-size: 15px; }
+  .moldura { overflow: hidden; border-radius: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / .25); background: #fff; }
+  iframe { display: block; border: 0; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<div class="barra">
+  <span class="grupo" id="g-largura"></span>
+  <span class="grupo" id="g-tema"></span>
+  <span class="grupo" id="g-tela"></span>
+</div>
+<div class="telas" id="telas"></div>
+<script>
+  const p = new URLSearchParams(location.search);
+  const estado = {
+    largura: p.get('largura') || '390',
+    altura: p.get('altura') || '',
+    tema: p.get('tema') || 'escuro',
+    tela: p.get('tela') || 'inicio',
+  };
+  const opcoes = {
+    largura: [['390', 'Celular'], ['1280', 'Computador']],
+    tema: [['escuro', 'Escuro'], ['claro', 'Claro']],
+    tela: [['inicio', 'Início'], ['lancamentos', 'Lançamentos'], ['fixos', 'Fixos'], ['graficos', 'Gráficos'], ['planejar', 'Planejar'], ['ajustes', 'Ajustes']],
+  };
+  for (const [chave, lista] of Object.entries(opcoes)) {
+    document.getElementById('g-' + chave).innerHTML = lista.map(([v, rotulo]) => {
+      const q = new URLSearchParams({ ...estado, [chave]: v });
+      if (!estado.altura) q.delete('altura');
+      return `<a href="?${q}" aria-current="${estado[chave] === v}">${rotulo}</a>`;
+    }).join('');
+  }
+  const largura = Number(estado.largura);
+  const altura = Number(estado.altura) || (largura > 600 ? 900 : 844);
+  // No computador, as duas telas são reduzidas para caber lado a lado.
+  const escala = largura > 600 ? Math.min(1, (innerWidth - 80) / 2 / largura) : 1;
+  document.getElementById('telas').innerHTML = [['atual', 'Atual'], ['refinado', 'Refinado']].map(([pasta, rotulo]) => `
+    <figure><figcaption>${rotulo}</figcaption>
+      <div class="moldura" style="width:${largura * escala}px;height:${altura * escala}px">
+        <iframe src="${pasta}/?tema=${estado.tema}${p.has('parado') ? '&parado' : ''}#${estado.tela}" width="${largura}" height="${altura}" style="transform:scale(${escala})" title="${rotulo}"></iframe>
+      </div>
+    </figure>`).join('');
+</script>
+</body>
+</html>

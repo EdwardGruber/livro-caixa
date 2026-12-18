@@ -1,0 +1,113 @@
+/* Enfeites de fim de ano (festas.js). Só aparecem com body[data-festa]: de 1º de dezembro a 6 de janeiro,
+   ou quando escolhidos em Ajustes > Aparência. Nada aqui muda o app fora dessa época. */
+:root { --festa-neve: 150, 178, 190; --festa-fio: #3a4a43; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --festa-neve: 255, 255, 255; --festa-fio: #4d5e57; }
+}
+:root[data-theme="dark"] { --festa-neve: 255, 255, 255; --festa-fio: #4d5e57; }
+/* O cartão do saldo é escuro nos dois temas. */
+.heroi { --festa-fio: #0a1813; }
+
+/* Neve do fundo: fica atrás dos cartões e aparece nos espaços entre eles. */
+.festa-ceu-global { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+/* ---------- cartão do saldo ---------- */
+.heroi > .festa-heroi { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.festa-heroi canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.festa-treno {
+  position: absolute; left: 0; top: 0; width: clamp(118px, 22vw, 196px); visibility: hidden; will-change: transform;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / .35));
+}
+.festa-treno svg { display: block; width: 100%; height: auto; overflow: visible; }
+.festa-treno.voando { visibility: visible; }
+.festa-treno:not(.voando) * { animation-play-state: paused !important; }
+.heroi > .festa-luzes { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 30px; pointer-events: none; }
+.festa-luzes svg, .festa-guirlanda svg { display: block; overflow: visible; }
+
+/* Trenó: renas galopando no ar, Papai Noel acenando, gorro ao vento. */
+.festa-rena { animation: festa-trote .56s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+@keyframes festa-trote { from { transform: translateY(1.5px); } to { transform: translateY(-2.5px); } }
+.festa-perna { transform-box: fill-box; animation: .56s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+.festa-perna.tras { transform-origin: 100% 0; animation-name: festa-perna-tras; }
+.festa-perna.frente { transform-origin: 0 0; animation-name: festa-perna-frente; }
+.festa-perna.longe { animation-delay: calc(var(--d, 0s) - .18s); }
+@keyframes festa-perna-tras { from { transform: rotate(-20deg); } to { transform: rotate(16deg); } }
+@keyframes festa-perna-frente { from { transform: rotate(26deg); } to { transform: rotate(-18deg); } }
+.festa-nariz { transform-box: fill-box; transform-origin: center; animation: festa-nariz 1.2s ease-in-out infinite; }
+@keyframes festa-nariz { 50% { opacity: .45; transform: scale(.7); } }
+.festa-sino { transform-box: fill-box; transform-origin: 50% 0; animation: festa-sino .28s ease-in-out infinite alternate; }
+@keyframes festa-sino { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+.festa-aceno { transform-box: fill-box; transform-origin: 0 100%; animation: festa-aceno .8s ease-in-out infinite alternate; }
+@keyframes festa-aceno { from { transform: rotate(-16deg); } to { transform: rotate(12deg); } }
+.festa-ponta-gorro { transform-box: fill-box; transform-origin: 100% 60%; animation: festa-vento .5s ease-in-out infinite alternate; }
+@keyframes festa-vento { from { transform: rotate(-7deg); } to { transform: rotate(6deg); } }
+.festa-presentes-treno { animation: festa-chacoalha .56s ease-in-out infinite alternate; }
+@keyframes festa-chacoalha { from { transform: translateY(.6px); } to { transform: translateY(-.8px); } }
+
+/* ---------- pisca-pisca ---------- */
+.festa-vidro { animation: festa-pisca-vidro 2.4s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.festa-halo { animation: festa-pisca-halo 2.4s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes festa-pisca-vidro { 0%, 100% { opacity: 1; } 50% { opacity: .38; } }
+@keyframes festa-pisca-halo { 0%, 100% { opacity: .95; } 50% { opacity: 0; } }
+
+/* Nas outras telas, um fio de luzes no alto da página. */
+.principal.festa-com-guirlanda { position: relative; padding-top: 34px; }
+.festa-guirlanda { position: absolute; top: 0; left: 0; right: 0; height: 30px; pointer-events: none; }
+
+/* ---------- árvore ---------- */
+.festa-balanco { transform-origin: 70px 136px; animation: festa-balanca 6s ease-in-out infinite alternate; }
+@keyframes festa-balanca { from { transform: rotate(-1.4deg); } to { transform: rotate(1.4deg); } }
+.festa-estrela-halo { transform-box: fill-box; transform-origin: center; animation: festa-brilho 2.6s ease-in-out infinite; }
+@keyframes festa-brilho { 0%, 100% { opacity: .55; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.18); } }
+.festa-raios { transform-box: fill-box; transform-origin: center; animation: festa-gira 10s linear infinite; }
+@keyframes festa-gira { to { transform: rotate(360deg); } }
+.festa-festao { stroke-dasharray: 1.4 3.2; animation: festa-corre 1.6s linear infinite; }
+@keyframes festa-corre { to { stroke-dashoffset: -9.2; } }
+.festa-luz { animation: festa-pisca-luz 1.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes festa-pisca-luz { 0%, 100% { opacity: 1; } 50% { opacity: .18; } }
+.festa-bola { transform-box: fill-box; transform-origin: 50% 0; animation: festa-bola 3.2s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+@keyframes festa-bola { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+.festa-laco { transform-box: fill-box; transform-origin: 50% 100%; animation: festa-laco 2.6s ease-in-out infinite; }
+@keyframes festa-laco { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.18, .88); } 90% { transform: scale(.94, 1.1); } }
+.festa-presente-pula { animation: festa-pula 4.2s ease-in-out infinite; }
+@keyframes festa-pula { 0%, 78%, 100% { transform: translateY(0); } 84% { transform: translateY(-3.5px); } 90% { transform: translateY(0); } 95% { transform: translateY(-1.2px); } }
+
+/* Na barra lateral do computador, entre as abas e o perfil. */
+.festa-arvore-lateral { margin-top: auto; padding: 10px 8px 6px; display: grid; place-items: center; }
+.festa-arvore-lateral svg { width: 100%; max-width: 150px; height: auto; max-height: 26vh; overflow: visible; }
+.festa-arvore-lateral + .rodape-lateral { margin-top: 0; }
+/* No celular, uma arvorezinha ao lado da saudação. */
+.festa-arvorezinha { display: inline-block; width: 1.15em; height: 1.5em; margin-left: .3em; vertical-align: -.3em; }
+.festa-arvorezinha svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@media (max-width: 899px) { .festa-arvore-lateral { display: none; } }
+@media (min-width: 900px) { .festa-arvorezinha { display: none; } }
+@media (min-width: 900px) and (max-height: 640px) { .festa-arvore-lateral { display: none; } .festa-arvorezinha { display: inline-block; } }
+
+/* ---------- gorro no botão Lançar e no avatar ---------- */
+.fab .festa-gorro {
+  position: absolute; left: -10px; top: -16px; width: 32px; height: 26px; transform: rotate(-22deg);
+  pointer-events: none; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .3));
+}
+.perfil-lateral .avatar { position: relative; }
+.avatar .festa-gorro { position: absolute; left: -7px; top: -13px; width: 26px; height: 21px; transform: rotate(-24deg); pointer-events: none; }
+.festa-gorro { overflow: visible; }
+.festa-gorro-corpo { transform-box: fill-box; transform-origin: 20% 100%; animation: festa-gorro 3.4s ease-in-out infinite; }
+@keyframes festa-gorro { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
+.festa-pompom { transform-box: fill-box; transform-origin: center top; animation: festa-pompom 1.7s ease-in-out infinite alternate; }
+@keyframes festa-pompom { from { transform: translate(0, 0); } to { transform: translate(-.6px, 1.6px); } }
+
+/* ---------- títulos dos cartões: o ponto aceso vira uma luzinha colorida ---------- */
+body[data-festa] .cartao h2::before {
+  --festa-cor: #ff5a5f; background: var(--festa-cor); box-shadow: 0 0 7px var(--festa-cor);
+  animation: festa-bolinha 2.8s ease-in-out infinite;
+}
+body[data-festa] .cartao:nth-child(4n+2) h2::before { --festa-cor: #ffcf40; animation-delay: -.7s; }
+body[data-festa] .cartao:nth-child(4n+3) h2::before { --festa-cor: #2fd583; animation-delay: -1.4s; }
+body[data-festa] .cartao:nth-child(4n) h2::before { --festa-cor: #4fb0ff; animation-delay: -2.1s; }
+@keyframes festa-bolinha { 50% { opacity: .35; box-shadow: 0 0 0 transparent; } }
+
+/* Movimento reduzido no sistema: os enfeites ficam parados (com duração mínima, eles piscariam). */
+@media (prefers-reduced-motion: reduce) {
+  :is(.festa-heroi, .festa-luzes, .festa-guirlanda, .festa-arvore-lateral, .festa-arvorezinha, .festa-gorro) *,
+  body[data-festa] .cartao h2::before { animation: none !important; }
+}
